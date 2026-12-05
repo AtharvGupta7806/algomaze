@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { AnimatedGridBackground } from './AnimatedGridBackground';
+import { AnimatedGridBackground, AnimatedPathGrid } from './AnimatedGridBackground';
+import { NamasteBlocksIcon } from './NamasteBlocksIcon';
 
 interface WelcomePageProps {
   onEnter: () => void;
@@ -24,53 +25,47 @@ export function WelcomePage({ onEnter }: WelcomePageProps) {
 
   return (
     <div
-      className={`relative min-h-screen w-full overflow-hidden bg-[#060A14] text-white flex flex-col items-center justify-center px-6 py-12 transition-all duration-300 ease-out ${
+      className={`relative min-h-screen w-full overflow-hidden bg-[#060A14] text-white flex flex-col items-center justify-between px-4 sm:px-6 py-7 sm:py-9 transition-all duration-300 ease-out ${
         isLeaving ? 'opacity-0 scale-[1.02]' : 'opacity-100 scale-100'
       }`}
     >
-      {/* Full-screen dark animated grid & pathfinding background */}
+      {/* Full-screen dark ambient cosmic particles & gradients */}
       <AnimatedGridBackground />
 
-      {/* Subtle centered radial scrim so central typography stays effortlessly legible while letting the glowing grid shine */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_center,rgba(6,10,20,0.82)_0%,rgba(6,10,20,0.52)_42%,rgba(6,10,20,0.22)_78%,rgba(6,10,20,0.72)_100%)]"
-      />
-
-      {/* Centered Hero Branding & Content */}
-      <main className="relative z-10 w-full max-w-2xl mx-auto flex flex-col items-center text-center">
-        {/* Quiet top label */}
-        <p className="welcome-fade-up text-xs sm:text-sm font-medium tracking-[0.18em] text-indigo-200/80 mb-6">
+      {/* Top Brand Header — Positioned cleanly at the top, completely outside the grid */}
+      <header className="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center text-center">
+        <p className="welcome-fade-up text-xs sm:text-sm font-medium tracking-[0.18em] text-indigo-200/80 mb-3">
           An Interactive Pathfinding Visualizer
         </p>
 
-        {/* Central Namaste + PATHFINDER Brand Lockup */}
-        <h1 className="welcome-fade-up welcome-delay-1 flex flex-col items-center gap-3.5 mb-5">
-          <span
-            role="img"
-            aria-label="Namaste"
-            className="text-4xl sm:text-5xl md:text-6xl leading-none select-none drop-shadow-[0_0_28px_rgba(255,107,43,0.45)]"
-          >
-            🙏
-          </span>
-          <span className="font-display font-bold text-[clamp(2.5rem,6vw,4.5rem)] leading-none tracking-[0.14em] text-[#FF6B2B] drop-shadow-[0_0_36px_rgba(255,107,43,0.45)] pl-[0.14em]">
+        <h1 className="welcome-fade-up welcome-delay-1 flex items-center justify-center gap-3 sm:gap-4">
+          <NamasteBlocksIcon className="w-10 h-9 sm:w-12 sm:h-10 shrink-0 drop-shadow-[0_0_20px_rgba(255,107,43,0.45)]" />
+          <span className="font-display font-bold text-[clamp(2.25rem,5.5vw,4rem)] leading-none tracking-[0.14em] text-[#FF6B2B] drop-shadow-[0_0_32px_rgba(255,107,43,0.45)]">
             PATHFINDER
           </span>
         </h1>
+      </header>
 
-        {/* Subtitle */}
-        <h2 className="welcome-fade-up welcome-delay-2 font-display text-lg sm:text-2xl font-semibold text-slate-100 tracking-tight mb-4 text-balance">
+      {/* Center Unobstructed Animated Square Grid with Block-Built Namaste */}
+      <section
+        aria-label="Live pathfinding grid preview with block Namaste"
+        className="welcome-fade-up welcome-delay-2 relative z-10 w-full flex items-center justify-center my-5 sm:my-7"
+      >
+        <AnimatedPathGrid />
+      </section>
+
+      {/* Bottom Welcome Content & CTA */}
+      <main className="relative z-10 w-full max-w-2xl mx-auto flex flex-col items-center text-center">
+        <h2 className="welcome-fade-up welcome-delay-3 font-display text-lg sm:text-2xl font-semibold text-slate-100 tracking-tight mb-2.5 text-balance">
           Welcome to PathFinder
         </h2>
 
-        {/* Concise Description */}
-        <p className="welcome-fade-up welcome-delay-3 text-sm sm:text-base leading-relaxed text-slate-300/95 max-w-xl mb-10 text-balance">
+        <p className="welcome-fade-up welcome-delay-3 text-sm sm:text-base leading-relaxed text-slate-300/95 max-w-xl mb-6 text-balance">
           Explore the world of pathfinding algorithms through interactive visualizations.
           Discover how algorithms navigate grids, explore nodes, overcome obstacles, and find
           the shortest or most efficient path.
         </p>
 
-        {/* Prominent Primary CTA */}
         <div className="welcome-fade-up welcome-delay-4">
           <button
             type="button"
@@ -85,8 +80,7 @@ export function WelcomePage({ onEnter }: WelcomePageProps) {
           </button>
         </div>
 
-        {/* Clean unboxed algorithm overview line */}
-        <div className="welcome-fade-up welcome-delay-5 mt-10 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-slate-400 font-mono">
+        <div className="welcome-fade-up welcome-delay-5 mt-5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-slate-400 font-mono">
           <span>A* Search</span>
           <span aria-hidden="true" className="text-slate-600">·</span>
           <span>Dijkstra</span>
