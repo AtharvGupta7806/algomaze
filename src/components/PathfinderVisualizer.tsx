@@ -4,6 +4,7 @@ import {
   Crosshair,
   Eraser,
   Mountain,
+  MousePointer2,
   Navigation,
   Pause,
   Play,
@@ -238,6 +239,7 @@ export function PathfinderVisualizer({
   };
 
   const handlePaintCell = (row: number, col: number, tool: BrushTool) => {
+    if (tool === 'default') return;
     if ((row === start.row && col === start.col) || (row === target.row && col === target.col)) {
       return;
     }
@@ -384,9 +386,22 @@ export function PathfinderVisualizer({
               {/* Drawing Brush Segmented Control */}
               <div
                 role="group"
-                aria-label="Grid drawing tool"
-                className="inline-flex items-center gap-1 p-1 bg-slate-200/75 dark:bg-[#0B1120] border border-transparent dark:border-slate-800 rounded-lg max-w-full"
+                aria-label="Grid interaction mode"
+                className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/75 dark:bg-[#0B1120] border border-transparent dark:border-slate-800 rounded-lg max-w-full"
               >
+                <button
+                  type="button"
+                  onClick={() => setBrush('default')}
+                  title="Default mode: interact or scroll without editing the grid"
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    brush === 'default'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <MousePointer2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Default</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setBrush('wall')}
@@ -665,6 +680,8 @@ export function PathfinderVisualizer({
                       ? ` · g=${hoveredMetrics.g.toFixed(1)} · h=${hoveredMetrics.h.toFixed(1)} · f=${hoveredMetrics.f.toFixed(1)}`
                       : ''}
                   </span>
+                ) : brush === 'default' ? (
+                  <span>Default mode active · Grid editing disabled (switch to Wall, Terrain, or Erase to edit)</span>
                 ) : (
                   <span>Click or drag cells to draw · Drag Start or Target to move</span>
                 )}

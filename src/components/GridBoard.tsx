@@ -47,8 +47,14 @@ export function GridBoard({
 }: GridBoardProps) {
   const dragModeRef = useRef<DragMode>('none');
   const lastCellRef = useRef<string>('');
+  const isDefaultMode = brush === 'default';
 
   const handleCellPointerDown = (row: number, col: number, e: React.PointerEvent) => {
+    // In Default mode, disable all grid editing and allow natural page scrolling/panning
+    if (isDefaultMode) {
+      return;
+    }
+
     e.preventDefault();
     const key = coordKey(row, col);
     lastCellRef.current = key;
@@ -79,6 +85,8 @@ export function GridBoard({
 
   const handleCellPointerEnter = (row: number, col: number) => {
     onHoverCell({ row, col });
+    if (isDefaultMode) return;
+
     const mode = dragModeRef.current;
     if (mode === 'none') return;
 
@@ -107,7 +115,9 @@ export function GridBoard({
 
   return (
     <div
-      className="w-full max-w-full bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 rounded-xl p-2 sm:p-4 select-none touch-none transition-colors"
+      className={`w-full max-w-full bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 rounded-xl p-2 sm:p-4 select-none transition-colors ${
+        isDefaultMode ? 'touch-auto' : 'touch-none'
+      }`}
       onPointerUp={endDrag}
       onPointerLeave={() => {
         endDrag();
@@ -118,7 +128,7 @@ export function GridBoard({
       <div
         role="grid"
         aria-label="Interactive pathfinding grid"
-        className="w-full grid grid-cols-[repeat(35,minmax(0,1fr))] border-t border-l border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 rounded-md overflow-hidden"
+        className="pathfinder-grid w-full rounded-md overflow-hidden"
       >
         {grid.map((rowCells) =>
           rowCells.map((cell) => {
@@ -178,6 +188,12 @@ export function GridBoard({
                     : metrics.g
                 : null;
 
+            const cursorClass = isDefaultMode
+              ? 'cursor-default'
+              : isStart || isTarget
+                ? 'cursor-grab active:cursor-grabbing'
+                : 'cursor-crosshair';
+
             return (
               <div
                 key={key}
@@ -195,9 +211,7 @@ export function GridBoard({
                 }`}
                 onPointerDown={(e) => handleCellPointerDown(cell.row, cell.col, e)}
                 onPointerEnter={() => handleCellPointerEnter(cell.row, cell.col)}
-                className={`relative min-w-0 overflow-hidden aspect-square border-r border-b border-slate-200/80 dark:border-slate-800/90 flex items-center justify-center transition-colors duration-100 ${
-                  isStart || isTarget ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'
-                } ${cellBg}`}
+                className={`pathfinder-cell relative overflow-hidden flex items-center justify-center transition-colors duration-100 ${cursorClass} ${cellBg}`}
               >
                 {isStart && (
                   <Navigation

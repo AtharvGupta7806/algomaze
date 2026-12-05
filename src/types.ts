@@ -2,7 +2,7 @@ export type AlgorithmId = 'astar' | 'dijkstra' | 'greedy' | 'bfs' | 'dfs';
 
 export type HeuristicId = 'manhattan' | 'euclidean' | 'octile';
 
-export type BrushTool = 'wall' | 'weight' | 'erase';
+export type BrushTool = 'default' | 'wall' | 'weight' | 'erase';
 
 export type MazePreset =
   | 'recursive-division'
