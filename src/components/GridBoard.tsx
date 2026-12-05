@@ -8,6 +8,7 @@ import {
   SearchTrace,
   coordKey,
 } from '../types';
+import { getCellFromPoint, interpolateCells } from './gridPointer';
 
 interface GridBoardProps {
   grid: CellData[][];
@@ -48,20 +49,21 @@ export function GridBoard({
   onHoverCell,
 }: GridBoardProps) {
   const dragModeRef = useRef<DragMode>('none');
-  const lastCellRef = useRef<string>('');
+  const lastCellRef = useRef<Coord | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const isDefaultMode = brush === 'default';
 
   useEffect(() => {
     if (isDefaultMode) {
       dragModeRef.current = 'none';
-      lastCellRef.current = '';
+      lastCellRef.current = null;
     }
   }, [isDefaultMode, grid]);
 
   useEffect(() => {
     const handleGlobalPointerEnd = () => {
       dragModeRef.current = 'none';
-      lastCellRef.current = '';
+      lastCellRef.current = null;
     };
     window.addEventListener('pointerup', handleGlobalPointerEnd);
     window.addEventListener('pointercancel', handleGlobalPointerEnd);
@@ -78,8 +80,20 @@ export function GridBoard({
     }
 
     e.preventDefault();
-    const key = coordKey(row, col);
-    lastCellRef.current = key;
+    lastCellRef.current = { row, col };
+
+    // Touch and pen pointers are implicitly captured by the cell that received pointerdown,
+    // which stops pointerenter firing on other cells. Capture on the grid itself instead and
+    // follow the pointer through handleGridPointerMove. Mouse is left alone so leaving the
+    // board still ends a drag.
+    if (e.pointerType !== 'mouse') {
+      try {
+        gridRef.current?.setPointerCapture(e.pointerId);
+      } catch {
+        // Capture can fail for synthetic or already-released pointers; drawing still works
+        // while the pointer stays over the same element.
+      }
+    }
 
     if (row === start.row && col === start.col) {
       dragModeRef.current = 'start';
@@ -107,25 +121,55 @@ export function GridBoard({
 
   const handleCellPointerEnter = (row: number, col: number) => {
     onHoverCell({ row, col });
+  };
+
+  // Drawing and endpoint dragging follow the pointer by coordinates, so they work for touch
+  // (where pointerenter never fires on neighbouring cells) as well as mouse and pen.
+  const handleGridPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isDefaultMode) return;
 
     const mode = dragModeRef.current;
     if (mode === 'none') return;
 
-    const key = coordKey(row, col);
-    if (key === lastCellRef.current) return;
-    lastCellRef.current = key;
+    const gridEl = gridRef.current;
+    if (!gridEl || grid.length === 0) return;
+
+    const cell = getCellFromPoint(
+      gridEl.getBoundingClientRect(),
+      grid.length,
+      grid[0].length,
+      e.clientX,
+      e.clientY
+    );
+    if (!cell) {
+      // Pointer is outside the grid: forget the last cell so re-entering does not draw a
+      // straight line across the board from where the pointer left.
+      lastCellRef.current = null;
+      return;
+    }
+
+    const last = lastCellRef.current;
+    if (last && last.row === cell.row && last.col === cell.col) return;
+    lastCellRef.current = cell;
+
+    // Mouse hover is handled by each cell's pointerenter; touch and pen never get it.
+    if (e.pointerType !== 'mouse') onHoverCell(cell);
 
     if (mode === 'start' || mode === 'target') {
-      onMoveEndpoint(mode, row, col);
-    } else {
-      onPaintCell(row, col, mode);
+      onMoveEndpoint(mode, cell.row, cell.col);
+      return;
+    }
+
+    // Fill any cells skipped between two move events so fast strokes stay continuous.
+    const cells = last ? interpolateCells(last, cell) : [cell];
+    for (const c of cells) {
+      onPaintCell(c.row, c.col, mode);
     }
   };
 
   const endDrag = () => {
     dragModeRef.current = 'none';
-    lastCellRef.current = '';
+    lastCellRef.current = null;
   };
 
   const exploreStep = trace ? Math.min(frame, trace.totalExploreSteps) : 0;
@@ -148,9 +192,11 @@ export function GridBoard({
       onPointerCancel={endDrag}
     >
       <div
+        ref={gridRef}
         role="grid"
         aria-label="Interactive pathfinding grid"
         className="pathfinder-grid w-full rounded-md overflow-hidden"
+        onPointerMove={handleGridPointerMove}
       >
         {grid.map((rowCells) =>
           rowCells.map((cell) => {
