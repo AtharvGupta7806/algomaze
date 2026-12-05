@@ -235,13 +235,29 @@ export function runPathfinding(
       frontierCounts.push(activeFrontier.size);
     }
   } else if (algorithm === 'dfs') {
-    const stack: Coord[] = [start];
-    const discovered = new Set<string>([startKey]);
+    // Textbook DFS: a node is marked visited when it is *popped* (entered), not when it is
+    // pushed. A node may therefore sit on the stack several times, and the entry pushed
+    // last (from the deepest node) wins. The parent is recorded at that moment, so the
+    // DFS tree, and the reconstructed path, follow the real depth-first traversal.
+    interface DfsEntry {
+      coord: Coord;
+      parent: Coord | null;
+    }
+    const stack: DfsEntry[] = [{ coord: start, parent: null }];
 
     while (stack.length > 0) {
-      const current = stack.pop()!;
+      const { coord: current, parent } = stack.pop()!;
       const curKey = coordKey(current.row, current.col);
-      if (closed.has(curKey)) continue;
+      if (closed.has(curKey)) continue; // stale entry: already entered via a deeper route
+
+      if (parent) {
+        cameFrom.set(curKey, parent);
+        const isDiagonal = parent.row !== current.row && parent.col !== current.col;
+        const g =
+          (nodeMetrics.get(coordKey(parent.row, parent.col))?.g ?? 0) +
+          (isDiagonal ? Math.SQRT2 : 1);
+        nodeMetrics.set(curKey, { g, h: 0, f: g });
+      }
 
       activeFrontier.delete(curKey);
       closed.add(curKey);
@@ -258,20 +274,20 @@ export function runPathfinding(
 
       const curG = nodeMetrics.get(curKey)?.g ?? 0;
       const neighbors = getNeighbors(grid, current, allowDiagonal);
-      // Reverse push so natural top/right/bottom/left traversal feels intuitive
+      // Push in reverse so the first neighbour (up, right, down, left) is explored first
       for (let i = neighbors.length - 1; i >= 0; i--) {
         const { coord: next, isDiagonal } = neighbors[i];
         const nextKey = coordKey(next.row, next.col);
-        if (closed.has(nextKey) || discovered.has(nextKey)) continue;
-        discovered.add(nextKey);
-        cameFrom.set(nextKey, current);
-        const nextG = curG + (isDiagonal ? Math.SQRT2 : 1);
-        nodeMetrics.set(nextKey, { g: nextG, h: 0, f: nextG });
+        if (closed.has(nextKey)) continue;
         if (!frontierAtStep.has(nextKey)) {
+          // First discovery: show it on the frontier with a provisional cost. The cost is
+          // replaced with the real one when the node is entered.
           frontierAtStep.set(nextKey, step);
+          const provisionalG = curG + (isDiagonal ? Math.SQRT2 : 1);
+          nodeMetrics.set(nextKey, { g: provisionalG, h: 0, f: provisionalG });
         }
         activeFrontier.add(nextKey);
-        stack.push(next);
+        stack.push({ coord: next, parent: current });
       }
 
       frontierCounts.push(activeFrontier.size);
