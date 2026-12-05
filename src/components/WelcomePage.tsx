@@ -101,7 +101,7 @@ export function WelcomePage({
           <div
             role="menu"
             aria-label="Site links"
-            className="mt-2 w-44 rounded-xl bg-slate-950/85 backdrop-blur-md border border-white/15 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.55)]"
+            className="absolute right-0 top-full mt-1.5 w-44 rounded-xl bg-slate-950/90 backdrop-blur-md border border-white/15 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.6)]"
           >
             <button
               type="button"
@@ -110,7 +110,7 @@ export function WelcomePage({
                 setMenuOpen(false);
                 onOpenContact();
               }}
-              className="w-full text-left px-4 py-2.5 text-sm font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="w-full text-left px-4 py-2.5 text-sm font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
             >
               Contact Me
             </button>
@@ -121,7 +121,7 @@ export function WelcomePage({
                 setMenuOpen(false);
                 onOpenAbout();
               }}
-              className="w-full text-left px-4 py-2.5 text-sm font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="w-full text-left px-4 py-2.5 text-sm font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap"
             >
               About Me
             </button>

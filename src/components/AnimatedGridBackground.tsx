@@ -15,19 +15,24 @@ interface Particle {
   phase: number;
 }
 
-interface ArtBlock {
+interface SteveBlock {
   fill: string;
   stroke: string;
   glow: string;
-  solid: boolean;
 }
+
+type TerrainKind = 'grass' | 'dirt' | 'snow' | 'rock' | 'emerald' | 'gold';
 
 interface PathRun {
   cols: number;
   rows: number;
+  groundRow: number;
   start: GridCoord;
   target: GridCoord;
-  artBlocks: Map<string, ArtBlock>;
+  targetIsDiamondOre: boolean;
+  steveBlocks: Map<string, SteveBlock>;
+  terrainBlocks: Map<string, TerrainKind>;
+  mountainCells: Set<string>;
   obstacles: Set<string>;
   exploredOrder: GridCoord[];
   path: GridCoord[];
@@ -38,149 +43,240 @@ interface PathRun {
   phase: 'exploring' | 'tracing' | 'holding' | 'fading';
 }
 
-// Iconic 10x15 Minecraft Steve pixel-block pattern
-// H=hair, S=skin, W=eye white, E=eye indigo, M=nose, G=beard, T=teal shirt, P=denim pants, K=shoes
-const STEVE_PATTERN: ReadonlyArray<string> = [
-  '..HHHHHH..',
-  '..HHHHHH..',
-  '..HSSSSH..',
-  '..WESSEW..',
-  '..SSMMSS..',
-  '..SGGGGS..',
-  '.TTTTTTTT.',
-  '.TTTTTTTT.',
-  '.SSTTTTSS.',
-  '.SSTTTTSS.',
-  '.SSTTTTSS.',
-  '..PPPPPP..',
-  '..PP..PP..',
-  '..PP..PP..',
-  '..KK..KK..',
+// Compact 8x11 Minecraft Steve in dynamic running stride (facing right toward the mountains)
+// H=hair, S=skin, W=eye white, E=eye indigo, G=goatee/smile, T=teal shirt, P=denim pants, K=shoes
+const RUNNING_STEVE_PATTERN: ReadonlyArray<string> = [
+  '...HHHH.',
+  '...HSSS.',
+  '...HSWE.',
+  '...SSGG.',
+  '..TTTT..',
+  '.STTTTS.',
+  'S..TTT.S',
+  '...PPP..',
+  '..PP.PP.',
+  '.PP...PP',
+  '.K.....K',
 ];
 
-// 15x10 Twin-peak snow-capped Mountain range pixel-block pattern
-// N=snow peak, R=alpine rock, D=shaded slope, F=pine foothills
+// 15x10 Twin-peak snow-capped Mountain silhouette (rests directly on grass groundRow)
+// N=snow peak, R=rocky mountain body (eligible for random emerald & gold ores)
 const MOUNTAIN_PATTERN: ReadonlyArray<string> = [
   '..........N....',
   '.........NNN...',
   '....N...NNNNN..',
   '...NNN..RRNRR..',
-  '...RNR.RRRDRRR.',
-  '..RRRRRRRRDRRR.',
-  '.RRRRDRRRRDRRRR',
-  '.RRFRRRDRRRDFRR',
-  'RFFFRRFFFFRFFFR',
-  'FFFFFFFFFFFFFFF',
+  '...RNR.RRRRRRR.',
+  '..RRRRRRRRRRRR.',
+  '.RRRRRRRRRRRRRR',
+  '.RRRRRRRRRRRRRR',
+  'RRRRRRRRRRRRRRR',
+  'RRRRRRRRRRRRRRR',
 ];
 
-const STEVE_PALETTE: Record<string, ArtBlock> = {
-  H: { fill: 'rgba(92, 58, 38, 0.72)', stroke: 'rgba(180, 130, 96, 0.35)', glow: 'rgba(92, 58, 38, 0.35)', solid: true },
-  S: { fill: 'rgba(210, 158, 124, 0.68)', stroke: 'rgba(255, 224, 198, 0.35)', glow: 'rgba(210, 158, 124, 0.3)', solid: true },
-  W: { fill: 'rgba(248, 250, 252, 0.82)', stroke: 'rgba(255, 255, 255, 0.5)', glow: 'rgba(248, 250, 252, 0.45)', solid: true },
-  E: { fill: 'rgba(99, 102, 241, 0.88)', stroke: 'rgba(199, 210, 254, 0.55)', glow: 'rgba(99, 102, 241, 0.6)', solid: true },
-  M: { fill: 'rgba(176, 120, 88, 0.72)', stroke: 'rgba(232, 184, 152, 0.35)', glow: 'rgba(176, 120, 88, 0.3)', solid: true },
-  G: { fill: 'rgba(110, 70, 48, 0.74)', stroke: 'rgba(186, 136, 104, 0.35)', glow: 'rgba(110, 70, 48, 0.35)', solid: true },
-  T: { fill: 'rgba(20, 184, 166, 0.66)', stroke: 'rgba(153, 246, 228, 0.42)', glow: 'rgba(20, 184, 166, 0.5)', solid: true },
-  P: { fill: 'rgba(67, 56, 202, 0.68)', stroke: 'rgba(165, 180, 252, 0.38)', glow: 'rgba(79, 70, 229, 0.45)', solid: true },
-  K: { fill: 'rgba(100, 116, 139, 0.72)', stroke: 'rgba(203, 213, 225, 0.38)', glow: 'rgba(148, 163, 184, 0.3)', solid: true },
+const STEVE_PALETTE: Record<string, SteveBlock> = {
+  H: { fill: 'rgba(92, 58, 38, 0.80)', stroke: 'rgba(180, 130, 96, 0.42)', glow: 'rgba(92, 58, 38, 0.35)' },
+  S: { fill: 'rgba(214, 162, 126, 0.78)', stroke: 'rgba(255, 226, 200, 0.42)', glow: 'rgba(214, 162, 126, 0.30)' },
+  W: { fill: 'rgba(248, 250, 252, 0.90)', stroke: 'rgba(255, 255, 255, 0.55)', glow: 'rgba(248, 250, 252, 0.45)' },
+  E: { fill: 'rgba(99, 102, 241, 0.92)', stroke: 'rgba(199, 210, 254, 0.60)', glow: 'rgba(99, 102, 241, 0.65)' },
+  G: { fill: 'rgba(112, 72, 48, 0.80)', stroke: 'rgba(186, 136, 104, 0.40)', glow: 'rgba(112, 72, 48, 0.35)' },
+  T: { fill: 'rgba(20, 184, 166, 0.78)', stroke: 'rgba(153, 246, 228, 0.48)', glow: 'rgba(20, 184, 166, 0.55)' },
+  P: { fill: 'rgba(67, 56, 202, 0.78)', stroke: 'rgba(165, 180, 252, 0.44)', glow: 'rgba(79, 70, 229, 0.45)' },
+  K: { fill: 'rgba(100, 116, 139, 0.82)', stroke: 'rgba(203, 213, 225, 0.44)', glow: 'rgba(148, 163, 184, 0.35)' },
 };
 
-const MOUNTAIN_PALETTE: Record<string, ArtBlock> = {
-  N: { fill: 'rgba(226, 232, 240, 0.68)', stroke: 'rgba(255, 255, 255, 0.48)', glow: 'rgba(226, 232, 240, 0.45)', solid: true },
-  R: { fill: 'rgba(100, 116, 139, 0.55)', stroke: 'rgba(203, 213, 225, 0.30)', glow: 'rgba(148, 163, 184, 0.25)', solid: true },
-  D: { fill: 'rgba(71, 85, 105, 0.60)', stroke: 'rgba(148, 163, 184, 0.28)', glow: 'rgba(71, 85, 105, 0.25)', solid: true },
-  F: { fill: 'rgba(16, 185, 129, 0.46)', stroke: 'rgba(110, 231, 183, 0.34)', glow: 'rgba(16, 185, 129, 0.35)', solid: true },
-};
+// 8x8 pixel-art Minecraft Diamond Pickaxe
+// B=wooden handle, D=diamond head, L=bright diamond edge
+const PICKAXE_PIXELS: ReadonlyArray<string> = [
+  '..LLLL..',
+  '.LD..DL.',
+  '....BDL.',
+  '...B..DL',
+  '..B....D',
+  '.B......',
+  'B.......',
+  '........',
+];
+
+// 8x8 pixel-art Minecraft Bread
+// C=dark crust, M=golden bread body, H=warm top highlight
+const BREAD_PIXELS: ReadonlyArray<string> = [
+  '........',
+  '..CCCC..',
+  '.CHHHMC.',
+  'CHHMMMMC',
+  'CMMMMMMC',
+  'CMMMMMC.',
+  '.CCCCC..',
+  '........',
+];
 
 function keyOf(r: number, c: number): string {
   return `${r},${c}`;
 }
 
-function buildSceneArt(cols: number, rows: number): Map<string, ArtBlock> {
-  const map = new Map<string, ArtBlock>();
+function buildScene(cols: number, rows: number): {
+  groundRow: number;
+  steveBlocks: Map<string, SteveBlock>;
+  terrainBlocks: Map<string, TerrainKind>;
+  mountainCells: Set<string>;
+} {
+  const steveBlocks = new Map<string, SteveBlock>();
+  const terrainBlocks = new Map<string, TerrainKind>();
+  const mountainCells = new Set<string>();
 
-  // Place Minecraft Steve on the left side, vertically centered
-  const steveRows = STEVE_PATTERN.length;
-  const steveCols = STEVE_PATTERN[0].length;
-  const steveOffsetR = Math.max(1, Math.floor((rows - steveRows) / 2));
-  const steveOffsetC = Math.max(1, Math.floor(cols * 0.05));
+  // Grass ground level near bottom, with 2 dirt rows underneath so Steve stands firmly on grass
+  const groundRow = Math.max(12, rows - 3);
+
+  // Fill grass top layer and dirt subterranean layers across the full width
+  for (let c = 0; c < cols; c++) {
+    if (groundRow < rows) {
+      terrainBlocks.set(keyOf(groundRow, c), 'grass');
+    }
+    for (let r = groundRow + 1; r < rows; r++) {
+      terrainBlocks.set(keyOf(r, c), 'dirt');
+    }
+  }
+
+  // Place smaller Running Steve on the left side standing directly on groundRow
+  const steveRows = RUNNING_STEVE_PATTERN.length;
+  const steveCols = RUNNING_STEVE_PATTERN[0].length;
+  const steveTopR = Math.max(0, groundRow - steveRows);
+  const steveLeftC = Math.max(1, Math.floor(cols * 0.06));
 
   for (let pr = 0; pr < steveRows; pr++) {
-    const line = STEVE_PATTERN[pr];
+    const line = RUNNING_STEVE_PATTERN[pr];
     for (let pc = 0; pc < steveCols; pc++) {
       const ch = line[pc];
       const style = STEVE_PALETTE[ch];
       if (!style) continue;
-      const gr = steveOffsetR + pr;
-      const gc = steveOffsetC + pc;
+      const gr = steveTopR + pr;
+      const gc = steveLeftC + pc;
       if (gr >= 0 && gr < rows && gc >= 0 && gc < cols) {
-        map.set(keyOf(gr, gc), style);
+        steveBlocks.set(keyOf(gr, gc), style);
       }
     }
   }
 
-  // Place Snow-Capped Mountains on the right side, vertically aligned toward lower-middle
+  // Place Mountain on the right side resting directly on groundRow, with random emerald & gold ore
   const mtnRows = MOUNTAIN_PATTERN.length;
   const mtnCols = MOUNTAIN_PATTERN[0].length;
-  const mtnOffsetR = Math.max(2, Math.floor((rows - mtnRows) / 2) + 2);
-  const mtnOffsetC = Math.max(
-    steveOffsetC + steveCols + 2,
-    cols - mtnCols - Math.max(1, Math.floor(cols * 0.04))
+  const mtnTopR = Math.max(0, groundRow - mtnRows);
+  const mtnLeftC = Math.max(
+    steveLeftC + steveCols + 2,
+    cols - mtnCols - Math.max(1, Math.floor(cols * 0.03))
   );
 
   for (let pr = 0; pr < mtnRows; pr++) {
     const line = MOUNTAIN_PATTERN[pr];
     for (let pc = 0; pc < mtnCols; pc++) {
       const ch = line[pc];
-      const style = MOUNTAIN_PALETTE[ch];
-      if (!style) continue;
-      const gr = mtnOffsetR + pr;
-      const gc = mtnOffsetC + pc;
-      if (gr >= 0 && gr < rows && gc >= 0 && gc < cols) {
-        map.set(keyOf(gr, gc), style);
+      if (ch === '.') continue;
+      const gr = mtnTopR + pr;
+      const gc = mtnLeftC + pc;
+      if (gr < 0 || gr >= rows || gc < 0 || gc >= cols) continue;
+
+      const k = keyOf(gr, gc);
+      mountainCells.add(k);
+
+      if (ch === 'N') {
+        terrainBlocks.set(k, 'snow');
+      } else {
+        // Seed random emerald ore (~11%) and gold ore (~13%) inside the rocky mountain body
+        const roll = Math.random();
+        if (roll < 0.11) {
+          terrainBlocks.set(k, 'emerald');
+        } else if (roll < 0.24) {
+          terrainBlocks.set(k, 'gold');
+        } else {
+          terrainBlocks.set(k, 'rock');
+        }
       }
     }
   }
 
-  return map;
+  return { groundRow, steveBlocks, terrainBlocks, mountainCells };
 }
 
-function createPathRun(cols: number, rows: number, prevEnd?: GridCoord): PathRun {
-  const artBlocks = buildSceneArt(cols, rows);
+function createPathRun(
+  cols: number,
+  rows: number,
+  scene: {
+    groundRow: number;
+    steveBlocks: Map<string, SteveBlock>;
+    terrainBlocks: Map<string, TerrainKind>;
+    mountainCells: Set<string>;
+  },
+  runIndex: number
+): PathRun {
+  const { groundRow, steveBlocks, terrainBlocks, mountainCells } = scene;
   const obstacles = new Set<string>();
 
-  artBlocks.forEach((block, k) => {
-    if (block.solid) obstacles.add(k);
-  });
+  // ONLY Steve blocks (and light open-air floating obstacles) block the path.
+  // Mountain & underground blocks remain passable so the path mines straight inside the mountain!
+  steveBlocks.forEach((_v, k) => obstacles.add(k));
 
-  const pickRandomOpen = (minC: number, maxC: number): GridCoord => {
-    const candidates: GridCoord[] = [];
-    for (let r = 1; r < rows - 1; r++) {
-      for (let c = minC; c <= maxC; c++) {
-        const k = keyOf(r, c);
-        if (!obstacles.has(k)) candidates.push({ r, c });
+  const isOpen = (r: number, c: number) =>
+    r >= 0 && r < rows && c >= 0 && c < cols && !obstacles.has(keyOf(r, c));
+
+  // Pick a random start position on the left/mid-left side (not inside Steve)
+  const startCandidates: GridCoord[] = [];
+  const startMaxC = Math.max(2, Math.floor(cols * 0.42));
+  for (let r = 1; r < rows - 1; r++) {
+    for (let c = 1; c <= startMaxC; c++) {
+      if (isOpen(r, c)) startCandidates.push({ r, c });
+    }
+  }
+  const start =
+    startCandidates.length > 0
+      ? startCandidates[Math.floor(Math.random() * startCandidates.length)]
+      : { r: Math.max(1, groundRow - 2), c: Math.min(cols - 2, Math.floor(cols * 0.35)) };
+
+  // Alternate / randomize destination between:
+  // (A) Inside mountain or below grass ground line -> Minecraft Diamond Ore
+  // (B) Above/outside mountain in open air -> Minecraft Bread
+  const wantDiamondSpot = runIndex % 2 === 0 ? true : Math.random() < 0.55;
+
+  const diamondCandidates: GridCoord[] = [];
+  const breadCandidates: GridCoord[] = [];
+
+  for (let r = 1; r < rows; r++) {
+    for (let c = Math.max(2, Math.floor(cols * 0.48)); c < cols - 1; c++) {
+      if (!isOpen(r, c)) continue;
+      const k = keyOf(r, c);
+      const isBelowGrassOrInMountain = r > groundRow || mountainCells.has(k);
+      if (isBelowGrassOrInMountain) {
+        diamondCandidates.push({ r, c });
+      } else if (r < groundRow && !mountainCells.has(k)) {
+        breadCandidates.push({ r, c });
       }
     }
-    if (candidates.length === 0) return { r: 0, c: Math.max(0, Math.min(cols - 1, minC)) };
-    return candidates[Math.floor(Math.random() * candidates.length)];
-  };
+  }
 
-  const leftToRight = !prevEnd ? true : prevEnd.c > cols / 2;
-  const start = leftToRight
-    ? pickRandomOpen(0, Math.max(1, Math.floor(cols * 0.35)))
-    : pickRandomOpen(Math.min(cols - 2, Math.floor(cols * 0.65)), cols - 1);
-  const target = leftToRight
-    ? pickRandomOpen(Math.min(cols - 2, Math.floor(cols * 0.65)), cols - 1)
-    : pickRandomOpen(0, Math.max(1, Math.floor(cols * 0.35)));
+  let target: GridCoord;
+  if (wantDiamondSpot && diamondCandidates.length > 0) {
+    target = diamondCandidates[Math.floor(Math.random() * diamondCandidates.length)];
+  } else if (!wantDiamondSpot && breadCandidates.length > 0) {
+    target = breadCandidates[Math.floor(Math.random() * breadCandidates.length)];
+  } else if (diamondCandidates.length > 0) {
+    target = diamondCandidates[Math.floor(Math.random() * diamondCandidates.length)];
+  } else {
+    target = { r: Math.max(1, groundRow - 4), c: Math.max(2, cols - 3) };
+  }
 
-  // Subtle random scattered obstacles in open areas to create varied routes
-  const scatterBudget = Math.floor(cols * rows * 0.045);
+  const targetKey = keyOf(target.r, target.c);
+  // Diamond ore if destination is below last grass level line OR inside mountain; Bread otherwise
+  const targetIsDiamondOre = target.r > groundRow || mountainCells.has(targetKey);
+
+  // Add subtle scattered open-sky obstacles (never blocking Steve's boundary or inside mountain)
+  const scatterBudget = Math.floor(cols * rows * 0.03);
   for (let i = 0; i < scatterBudget; i++) {
-    const r = 1 + Math.floor(Math.random() * Math.max(1, rows - 2));
+    const r = 1 + Math.floor(Math.random() * Math.max(1, groundRow - 2));
     const c = 1 + Math.floor(Math.random() * Math.max(1, cols - 2));
     const k = keyOf(r, c);
     if (
-      artBlocks.has(k) ||
+      steveBlocks.has(k) ||
+      mountainCells.has(k) ||
       (Math.abs(r - start.r) <= 1 && Math.abs(c - start.c) <= 1) ||
       (Math.abs(r - target.r) <= 1 && Math.abs(c - target.c) <= 1)
     ) {
@@ -189,6 +285,7 @@ function createPathRun(cols: number, rows: number, prevEnd?: GridCoord): PathRun
     obstacles.add(k);
   }
 
+  // Run A* to trace an authentic exploring wave and optimal path
   const dirs: ReadonlyArray<[number, number]> = [
     [-1, 0],
     [0, 1],
@@ -257,9 +354,13 @@ function createPathRun(cols: number, rows: number, prevEnd?: GridCoord): PathRun
   return {
     cols,
     rows,
+    groundRow,
     start,
     target,
-    artBlocks,
+    targetIsDiamondOre,
+    steveBlocks,
+    terrainBlocks,
+    mountainCells,
     obstacles,
     exploredOrder,
     path,
@@ -271,12 +372,216 @@ function createPathRun(cols: number, rows: number, prevEnd?: GridCoord): PathRun
   };
 }
 
+function drawTerrainCell(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  kind: TerrainKind
+) {
+  const pad = 1;
+  const bx = x + pad;
+  const by = y + pad;
+  const bw = size - pad * 2;
+  const bh = size - pad * 2;
+
+  if (kind === 'grass') {
+    // Dirt base
+    ctx.fillStyle = 'rgba(120, 74, 42, 0.56)';
+    ctx.fillRect(bx, by, bw, bh);
+    // Lush Minecraft grass top strip + pixel overhang
+    const grassH = Math.max(3, Math.floor(bh * 0.34));
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.68)';
+    ctx.fillRect(bx, by, bw, grassH);
+    ctx.fillStyle = 'rgba(22, 163, 74, 0.62)';
+    const tooth = Math.max(2, Math.floor(bw / 4));
+    ctx.fillRect(bx + tooth, by + grassH, tooth, Math.max(2, Math.floor(grassH * 0.45)));
+    ctx.fillRect(bx + tooth * 3, by + grassH, Math.max(2, bw - tooth * 3), Math.max(2, Math.floor(grassH * 0.4)));
+    ctx.strokeStyle = 'rgba(134, 239, 172, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  } else if (kind === 'dirt') {
+    ctx.fillStyle = 'rgba(104, 62, 34, 0.50)';
+    ctx.fillRect(bx, by, bw, bh);
+    // Subtle pixel dirt speckles
+    const p = Math.max(2, Math.floor(bw / 5));
+    ctx.fillStyle = 'rgba(72, 42, 22, 0.45)';
+    ctx.fillRect(bx + p, by + p, p, p);
+    ctx.fillRect(bx + p * 3, by + p * 2.5, p, p);
+    ctx.fillStyle = 'rgba(146, 94, 56, 0.35)';
+    ctx.fillRect(bx + p * 2, by + p * 3.2, p, p);
+    ctx.strokeStyle = 'rgba(161, 108, 70, 0.20)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  } else if (kind === 'snow') {
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.62)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.44)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  } else if (kind === 'rock') {
+    ctx.fillStyle = 'rgba(90, 104, 124, 0.48)';
+    ctx.fillRect(bx, by, bw, bh);
+    const p = Math.max(2, Math.floor(bw / 5));
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.fillRect(bx + p, by + p, p * 2, p);
+    ctx.fillStyle = 'rgba(51, 65, 85, 0.35)';
+    ctx.fillRect(bx + p * 2.5, by + p * 3, p * 1.5, p);
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  } else if (kind === 'emerald' || kind === 'gold') {
+    // Stone base with glowing Minecraft Emerald or Gold ore crystal flecks
+    ctx.fillStyle = 'rgba(84, 98, 118, 0.56)';
+    ctx.fillRect(bx, by, bw, bh);
+
+    const p = bw / 6;
+    const orePrimary = kind === 'emerald' ? 'rgba(16, 185, 129, 0.92)' : 'rgba(250, 204, 21, 0.92)';
+    const oreHighlight = kind === 'emerald' ? 'rgba(110, 231, 183, 0.95)' : 'rgba(254, 240, 138, 0.95)';
+    const oreGlow = kind === 'emerald' ? 'rgba(16, 185, 129, 0.75)' : 'rgba(250, 204, 21, 0.75)';
+
+    ctx.save();
+    ctx.shadowColor = oreGlow;
+    ctx.shadowBlur = 7;
+    ctx.fillStyle = orePrimary;
+    ctx.fillRect(bx + p * 1, by + p * 1, p * 1.6, p * 1.4);
+    ctx.fillRect(bx + p * 3.5, by + p * 2, p * 1.5, p * 1.6);
+    ctx.fillRect(bx + p * 1.6, by + p * 3.8, p * 1.8, p * 1.3);
+    ctx.fillStyle = oreHighlight;
+    ctx.fillRect(bx + p * 1.2, by + p * 1.1, p * 0.7, p * 0.7);
+    ctx.fillRect(bx + p * 3.8, by + p * 2.2, p * 0.7, p * 0.7);
+    ctx.restore();
+
+    ctx.strokeStyle = kind === 'emerald' ? 'rgba(110, 231, 183, 0.42)' : 'rgba(253, 224, 71, 0.42)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  }
+}
+
+function drawMinecraftPickaxe(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  alpha: number,
+  isHead: boolean
+) {
+  const pad = 2;
+  const inner = size - pad * 2;
+  const px = inner / 8;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // Subtle glowing cell backdrop so the path reads clearly as a continuous trail
+  ctx.fillStyle = isHead ? 'rgba(56, 189, 248, 0.34)' : 'rgba(99, 102, 241, 0.24)';
+  ctx.fillRect(x + 1.5, y + 1.5, size - 3, size - 3);
+  ctx.strokeStyle = isHead ? 'rgba(186, 230, 253, 0.85)' : 'rgba(199, 210, 254, 0.48)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
+
+  ctx.shadowColor = isHead ? 'rgba(56, 189, 248, 0.95)' : 'rgba(34, 211, 238, 0.65)';
+  ctx.shadowBlur = isHead ? 10 : 5;
+
+  for (let r = 0; r < 8; r++) {
+    const row = PICKAXE_PIXELS[r];
+    for (let c = 0; c < 8; c++) {
+      const ch = row[c];
+      if (ch === '.') continue;
+      if (ch === 'B') ctx.fillStyle = '#B45309';
+      else if (ch === 'D') ctx.fillStyle = '#06B6D4';
+      else ctx.fillStyle = '#67E8F9';
+      ctx.fillRect(x + pad + c * px, y + pad + r * px, Math.ceil(px), Math.ceil(px));
+    }
+  }
+  ctx.restore();
+}
+
+function drawDiamondOreDestination(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  alpha: number
+) {
+  const pad = 1.5;
+  const bx = x + pad;
+  const by = y + pad;
+  const bw = size - pad * 2;
+  const p = bw / 6;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(34, 211, 238, 0.92)';
+  ctx.shadowBlur = 14;
+
+  // Classic Minecraft stone block base
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(bx, by, bw, bw);
+
+  // Sparkling cyan diamond ore flecks
+  ctx.fillStyle = '#22D3EE';
+  ctx.fillRect(bx + p * 0.8, by + p * 1.1, p * 1.6, p * 1.3);
+  ctx.fillRect(bx + p * 3.4, by + p * 0.9, p * 1.7, p * 1.5);
+  ctx.fillRect(bx + p * 2.1, by + p * 3.3, p * 1.9, p * 1.6);
+  ctx.fillRect(bx + p * 4.2, by + p * 3.8, p * 1.1, p * 1.2);
+
+  // Bright crystalline highlights
+  ctx.fillStyle = '#CFFAFE';
+  ctx.fillRect(bx + p * 1.1, by + p * 1.3, p * 0.7, p * 0.6);
+  ctx.fillRect(bx + p * 3.7, by + p * 1.2, p * 0.7, p * 0.6);
+  ctx.fillRect(bx + p * 2.5, by + p * 3.6, p * 0.8, p * 0.7);
+
+  ctx.strokeStyle = '#67E8F9';
+  ctx.lineWidth = 1.3;
+  ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bw - 1);
+  ctx.restore();
+}
+
+function drawBreadDestination(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  alpha: number
+) {
+  const pad = 2;
+  const inner = size - pad * 2;
+  const px = inner / 8;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(245, 158, 11, 0.85)';
+  ctx.shadowBlur = 14;
+
+  // Subtle warm highlight frame
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+  ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+  ctx.strokeStyle = 'rgba(253, 230, 138, 0.75)';
+  ctx.lineWidth = 1.1;
+  ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
+
+  for (let r = 0; r < 8; r++) {
+    const row = BREAD_PIXELS[r];
+    for (let c = 0; c < 8; c++) {
+      const ch = row[c];
+      if (ch === '.') continue;
+      if (ch === 'C') ctx.fillStyle = '#78350F';
+      else if (ch === 'M') ctx.fillStyle = '#D97706';
+      else ctx.fillStyle = '#FDE68A';
+      ctx.fillRect(x + pad + c * px, y + pad + r * px, Math.ceil(px), Math.ceil(px));
+    }
+  }
+  ctx.restore();
+}
+
 /**
  * Full-page dark translucent square grid background featuring:
- * - Subtle slightly opaque white-outlined square cells spanning the entire screen
- * - Block-built Minecraft Steve on the left side & snow-capped Mountains on the right side
- * - Continuous random animated pathfinding exploration & glowing path trails
- * - Faint drifting ambient particles and atmospheric gradients
+ * - Subtle slightly opaque white-outlined square cells spanning the entire viewport
+ * - Smaller running Minecraft Steve standing on Minecraft grass/dirt on the left
+ * - Passable snow-capped Mountains with random emerald & gold ores on the right
+ * - Continuous random animated pathfinding where every path block shows a Minecraft pickaxe
+ * - Destination rendered as Minecraft Diamond Ore (in mountain / below grass) or Bread (above/outside mountain)
  */
 export function AnimatedGridBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -293,14 +598,16 @@ export function AnimatedGridBackground() {
     let width = window.innerWidth;
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let cellSize = 30;
-    let cols = 48;
-    let rows = 26;
+    let cellSize = 26;
+    let cols = 52;
+    let rows = 30;
     let originX = 0;
     let originY = 0;
 
     let particles: Particle[] = [];
+    let scene: ReturnType<typeof buildScene>;
     let run: PathRun;
+    let runCount = 0;
     let animId = 0;
     let lastTime = performance.now();
 
@@ -314,13 +621,12 @@ export function AnimatedGridBackground() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
 
-      // Adapt square cell size so Steve (left) + center space + Mountains (right) fit smoothly
       if (width < 640) {
         cellSize = 18;
       } else if (width < 1024) {
-        cellSize = 24;
+        cellSize = 22;
       } else {
-        cellSize = 28;
+        cellSize = 25;
       }
 
       cols = Math.ceil(width / cellSize);
@@ -328,18 +634,19 @@ export function AnimatedGridBackground() {
       originX = Math.floor((width - cols * cellSize) / 2);
       originY = Math.floor((height - rows * cellSize) / 2);
 
-      const particleCount = width < 640 ? 20 : 38;
+      const particleCount = width < 640 ? 18 : 34;
       particles = Array.from({ length: particleCount }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
         vx: (Math.random() - 0.5) * 14,
         vy: (Math.random() - 0.5) * 14,
-        radius: 1 + Math.random() * 1.6,
-        alpha: 0.12 + Math.random() * 0.24,
+        radius: 1 + Math.random() * 1.5,
+        alpha: 0.12 + Math.random() * 0.22,
         phase: Math.random() * Math.PI * 2,
       }));
 
-      run = createPathRun(cols, rows);
+      scene = buildScene(cols, rows);
+      run = createPathRun(cols, rows, scene, runCount++);
       if (reducedMotion) {
         run.exploreProgress = run.exploredOrder.length;
         run.pathProgress = run.path.length;
@@ -383,13 +690,13 @@ export function AnimatedGridBackground() {
         height * 0.52,
         Math.max(width, height) * 0.58
       );
-      centerGlow.addColorStop(0, 'rgba(79, 70, 229, 0.16)');
+      centerGlow.addColorStop(0, 'rgba(79, 70, 229, 0.15)');
       centerGlow.addColorStop(0.55, 'rgba(14, 165, 233, 0.06)');
       centerGlow.addColorStop(1, 'rgba(6, 10, 20, 0)');
       ctx.fillStyle = centerGlow;
       ctx.fillRect(0, 0, width, height);
 
-      // 3. Full-page subtle translucent square grid lines
+      // 3. Full-page subtle translucent white-outlined square grid
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.085)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -405,16 +712,24 @@ export function AnimatedGridBackground() {
       }
       ctx.stroke();
 
-      // 4. Advance random pathfinding traversal state
+      // 4. Draw terrain: grass, dirt below Steve, and passable Mountains with emerald & gold ores
+      run.terrainBlocks.forEach((kind, k) => {
+        const [rStr, cStr] = k.split(',');
+        const x = originX + Number(cStr) * cellSize;
+        const y = originY + Number(rStr) * cellSize;
+        drawTerrainCell(ctx, x, y, cellSize, kind);
+      });
+
+      // 5. Advance random pathfinding traversal state
       if (!reducedMotion) {
         if (run.phase === 'exploring') {
-          run.exploreProgress += dt * 65;
+          run.exploreProgress += dt * 72;
           if (run.exploreProgress >= run.exploredOrder.length) {
             run.exploreProgress = run.exploredOrder.length;
             run.phase = 'tracing';
           }
         } else if (run.phase === 'tracing') {
-          run.pathProgress += dt * 24;
+          run.pathProgress += dt * 20;
           if (run.pathProgress >= run.path.length) {
             run.pathProgress = run.path.length;
             run.phase = 'holding';
@@ -422,74 +737,50 @@ export function AnimatedGridBackground() {
           }
         } else if (run.phase === 'holding') {
           run.holdTimer += dt;
-          if (run.holdTimer >= 1.6) {
+          if (run.holdTimer >= 1.9) {
             run.phase = 'fading';
           }
         } else if (run.phase === 'fading') {
           run.fadeAlpha = Math.max(0, run.fadeAlpha - dt * 1.1);
           if (run.fadeAlpha <= 0) {
-            run = createPathRun(cols, rows, run.target);
+            run = createPathRun(cols, rows, scene, runCount++);
           }
         }
       }
 
-      // 5. Subtle scattered obstacles (outside art)
+      // 6. Draw subtle open-air scattered obstacles (never Steve)
       run.obstacles.forEach((k) => {
-        if (run.artBlocks.has(k)) return;
+        if (run.steveBlocks.has(k)) return;
         const [rStr, cStr] = k.split(',');
         const x = originX + Number(cStr) * cellSize;
         const y = originY + Number(rStr) * cellSize;
-        ctx.fillStyle = `rgba(148, 163, 184, ${(0.07 * run.fadeAlpha).toFixed(3)})`;
+        ctx.fillStyle = `rgba(148, 163, 184, ${(0.08 * run.fadeAlpha).toFixed(3)})`;
         ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
       });
 
-      // 6. Highlight explored cells as search moves randomly across the full-page grid
+      // 7. Highlight explored wave cells (can explore right through mountains & underground!)
       const exploredCount = Math.floor(run.exploreProgress);
       for (let i = 0; i < exploredCount; i++) {
         const cell = run.exploredOrder[i];
         const k = keyOf(cell.r, cell.c);
-        if (run.artBlocks.has(k)) continue;
+        if (run.steveBlocks.has(k)) continue;
         const age = run.exploreProgress - i;
         const fresh = Math.max(0, 1 - age / 10);
         const x = originX + cell.c * cellSize;
         const y = originY + cell.r * cellSize;
 
-        ctx.fillStyle = `rgba(56, 189, 248, ${((0.06 + fresh * 0.18) * run.fadeAlpha).toFixed(3)})`;
+        ctx.fillStyle = `rgba(56, 189, 248, ${((0.08 + fresh * 0.20) * run.fadeAlpha).toFixed(3)})`;
         ctx.fillRect(x + 1.5, y + 1.5, cellSize - 3, cellSize - 3);
 
-        ctx.strokeStyle = `rgba(125, 211, 252, ${((0.14 + fresh * 0.34) * run.fadeAlpha).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(125, 211, 252, ${((0.18 + fresh * 0.36) * run.fadeAlpha).toFixed(3)})`;
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
       }
 
-      // 7. Highlight animated shortest path travelling through the cells
+      // 8. Draw animated path with a Minecraft Pickaxe appearing in EVERY path block!
       const pathCount = Math.min(run.path.length, Math.ceil(run.pathProgress));
       if (pathCount > 0) {
-        for (let i = 0; i < pathCount; i++) {
-          const cell = run.path[i];
-          const isHead = i === pathCount - 1 && run.phase === 'tracing';
-          const x = originX + cell.c * cellSize;
-          const y = originY + cell.r * cellSize;
-
-          ctx.save();
-          ctx.shadowColor = isHead
-            ? 'rgba(255, 107, 43, 0.9)'
-            : 'rgba(99, 102, 241, 0.65)';
-          ctx.shadowBlur = isHead ? 16 : 10;
-
-          ctx.fillStyle = isHead
-            ? `rgba(255, 138, 76, ${(0.55 * run.fadeAlpha).toFixed(3)})`
-            : `rgba(99, 102, 241, ${(0.34 * run.fadeAlpha).toFixed(3)})`;
-          ctx.fillRect(x + 1.5, y + 1.5, cellSize - 3, cellSize - 3);
-
-          ctx.strokeStyle = isHead
-            ? `rgba(255, 237, 213, ${(0.85 * run.fadeAlpha).toFixed(3)})`
-            : `rgba(224, 231, 255, ${(0.52 * run.fadeAlpha).toFixed(3)})`;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
-          ctx.restore();
-        }
-
+        // Subtle glowing guide line beneath pickaxes
         if (pathCount > 1) {
           ctx.save();
           ctx.beginPath();
@@ -499,35 +790,49 @@ export function AnimatedGridBackground() {
             if (i === 0) ctx.moveTo(cx, cy);
             else ctx.lineTo(cx, cy);
           }
-          ctx.strokeStyle = `rgba(199, 210, 254, ${(0.72 * run.fadeAlpha).toFixed(3)})`;
+          ctx.strokeStyle = `rgba(103, 232, 249, ${(0.45 * run.fadeAlpha).toFixed(3)})`;
           ctx.lineWidth = 2;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          ctx.shadowColor = 'rgba(129, 140, 248, 0.85)';
-          ctx.shadowBlur = 10;
           ctx.stroke();
           ctx.restore();
         }
+
+        for (let i = 0; i < pathCount; i++) {
+          const cell = run.path[i];
+          // Keep destination cell crisp for Diamond Ore / Bread once reached
+          if (cell.r === run.target.r && cell.c === run.target.c) continue;
+          const isHead = i === pathCount - 1 && run.phase === 'tracing';
+          const x = originX + cell.c * cellSize;
+          const y = originY + cell.r * cellSize;
+          drawMinecraftPickaxe(ctx, x, y, cellSize, 0.92 * run.fadeAlpha, isHead);
+        }
       }
 
-      // 8. Draw Start (emerald) and Target (cosmic orange) nodes
-      const drawEndpoint = (coord: GridCoord, fill: string, glow: string) => {
-        const x = originX + coord.c * cellSize;
-        const y = originY + coord.r * cellSize;
+      // 9. Draw Start node (emerald glow) and Destination (Diamond Ore or Bread)
+      {
+        const sx = originX + run.start.c * cellSize;
+        const sy = originY + run.start.r * cellSize;
         ctx.save();
-        ctx.shadowColor = glow;
-        ctx.shadowBlur = 14;
-        ctx.fillStyle = fill;
-        ctx.globalAlpha = 0.82 * run.fadeAlpha;
-        ctx.fillRect(x + 3, y + 3, cellSize - 6, cellSize - 6);
+        ctx.shadowColor = 'rgba(16, 185, 129, 0.85)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#10B981';
+        ctx.globalAlpha = 0.88 * run.fadeAlpha;
+        ctx.fillRect(sx + 3, sy + 3, cellSize - 6, cellSize - 6);
         ctx.restore();
-      };
-      drawEndpoint(run.start, '#10B981', 'rgba(16, 185, 129, 0.8)');
-      drawEndpoint(run.target, '#FF6B2B', 'rgba(255, 107, 43, 0.8)');
 
-      // 9. Draw Minecraft Steve (left side) and Snow-Capped Mountains (right side) built out of grid blocks
-      const breath = reducedMotion ? 0.94 : 0.90 + 0.10 * Math.sin(now * 0.0018);
-      run.artBlocks.forEach((block, k) => {
+        const tx = originX + run.target.c * cellSize;
+        const ty = originY + run.target.r * cellSize;
+        if (run.targetIsDiamondOre) {
+          drawDiamondOreDestination(ctx, tx, ty, cellSize, 0.96 * run.fadeAlpha);
+        } else {
+          drawBreadDestination(ctx, tx, ty, cellSize, 0.96 * run.fadeAlpha);
+        }
+      }
+
+      // 10. Draw Running Minecraft Steve standing firmly on the grass layer on the left
+      const breath = reducedMotion ? 0.96 : 0.92 + 0.08 * Math.sin(now * 0.0024);
+      run.steveBlocks.forEach((block, k) => {
         const [rStr, cStr] = k.split(',');
         const x = originX + Number(cStr) * cellSize;
         const y = originY + Number(rStr) * cellSize;
@@ -535,16 +840,16 @@ export function AnimatedGridBackground() {
         ctx.save();
         ctx.globalAlpha = breath;
         ctx.shadowColor = block.glow;
-        ctx.shadowBlur = 8;
+        ctx.shadowBlur = 7;
         ctx.fillStyle = block.fill;
-        ctx.fillRect(x + 1.5, y + 1.5, cellSize - 3, cellSize - 3);
+        ctx.fillRect(x + 1.2, y + 1.2, cellSize - 2.4, cellSize - 2.4);
         ctx.strokeStyle = block.stroke;
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
         ctx.restore();
       });
 
-      // 10. Faint drifting background particles
+      // 11. Faint drifting ambient particles
       for (const p of particles) {
         if (!reducedMotion) {
           p.x += p.vx * dt;
