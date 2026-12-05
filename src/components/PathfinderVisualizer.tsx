@@ -47,15 +47,19 @@ const MAZE_OPTIONS: ReadonlyArray<{ id: MazePreset; label: string }> = [
 ];
 
 interface PathfinderVisualizerProps {
+  initialAlgorithm?: AlgorithmId;
   onBackToWelcome: () => void;
 }
 
-export function PathfinderVisualizer({ onBackToWelcome }: PathfinderVisualizerProps) {
+export function PathfinderVisualizer({
+  initialAlgorithm = 'astar',
+  onBackToWelcome,
+}: PathfinderVisualizerProps) {
   const [grid, setGrid] = useState<CellData[][]>(() => createStarterGrid());
   const [start, setStart] = useState<Coord>(INITIAL_START);
   const [target, setTarget] = useState<Coord>(INITIAL_TARGET);
 
-  const [algorithm, setAlgorithm] = useState<AlgorithmId>('astar');
+  const [algorithm, setAlgorithm] = useState<AlgorithmId>(initialAlgorithm);
   const [heuristic, setHeuristic] = useState<HeuristicId>('manhattan');
   const [allowDiagonal, setAllowDiagonal] = useState<boolean>(false);
   const [showCosts, setShowCosts] = useState<boolean>(false);
