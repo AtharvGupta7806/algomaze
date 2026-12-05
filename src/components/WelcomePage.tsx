@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Menu, X } from 'lucide-react';
-import { ALGORITHM_LIST, AlgorithmId } from '../types';
+import { ArrowRight, Menu, Sparkles, X } from 'lucide-react';
+import { AlgorithmId, VISIBLE_ALGORITHM_LIST } from '../types';
 import { AnimatedGridBackground } from './AnimatedGridBackground';
 import { NamasteBlocksIcon } from './NamasteBlocksIcon';
 
@@ -247,7 +247,7 @@ export function WelcomePage({
 
           {/* Bottom Algorithm Links sitting cleanly on the grass area */}
           <footer className="welcome-fade-up welcome-delay-5 relative z-10 px-5 py-2.5 rounded-xl bg-[#060A14]/80 backdrop-blur-sm border border-emerald-400/25 shadow-[0_6px_24px_rgba(0,0,0,0.45)] flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-sm font-mono">
-            {ALGORITHM_LIST.map((algo, index) => (
+            {VISIBLE_ALGORITHM_LIST.map((algo, index) => (
               <div key={algo.id} className="inline-flex items-center gap-3">
                 {index > 0 && (
                   <span aria-hidden="true" className="text-slate-500 select-none">
@@ -302,7 +302,7 @@ export function WelcomePage({
             </div>
 
             <div className="divide-y divide-white/10">
-              {ALGORITHM_LIST.map((algo) => (
+              {VISIBLE_ALGORITHM_LIST.map((algo) => (
                 <button
                   key={algo.id}
                   type="button"
@@ -323,6 +323,13 @@ export function WelcomePage({
                   />
                 </button>
               ))}
+            </div>
+
+            <div className="px-5 sm:px-6 py-3.5 bg-white/[0.025] border-t border-white/10 flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-400 select-none">
+              <Sparkles className="w-3.5 h-3.5 text-[#FF6B2B]/85 shrink-0" aria-hidden="true" />
+              <span className="font-medium tracking-wide text-slate-300/90">
+                More algorithms coming soon!
+              </span>
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BrickWall,
+  Code2,
   Crosshair,
   Eraser,
   Mountain,
@@ -16,21 +17,23 @@ import {
 import { ThemeMode } from '../App';
 import { createEmptyGrid, generateMazePreset } from '../algorithms/mazes';
 import { runPathfinding } from '../algorithms/pathfinding';
+import { AlgorithmNotesModal } from './AlgorithmNotesModal';
 import { ControlDeck } from './ControlDeck';
 import { GridBoard } from './GridBoard';
+import { GuidedTour } from './GuidedTour';
 import { TopBar } from './TopBar';
 import {
-  ALGORITHMS,
   AlgorithmId,
   BrushTool,
   CellData,
   Coord,
+  DEFAULT_VISIBLE_ALGORITHM,
   GRID_COLS,
   GRID_ROWS,
-  HeuristicId,
   MazePreset,
   SearchTrace,
   TERRAIN_WEIGHT,
+  VISIBLE_ALGORITHM_LIST,
   coordKey,
 } from '../types';
 
@@ -40,18 +43,7 @@ const INITIAL_TARGET: Coord = { row: 9, col: 30 };
 const MIN_SPEED = 1;
 const MAX_SPEED = 10;
 
-// Mobile 2-row algorithm grouping:
-// Row 1: 3 shorter names (left-aligned, evenly spaced)
-// Row 2: 2 longer names (centered)
-const MOBILE_ALGO_ROW_1: ReadonlyArray<AlgorithmId> = ['astar', 'dijkstra', 'dfs'];
-const MOBILE_ALGO_ROW_2: ReadonlyArray<AlgorithmId> = ['greedy', 'bfs'];
-
-function createStarterGrid(): CellData[][] {
-  return generateMazePreset('weighted-canyon', INITIAL_START, INITIAL_TARGET);
-}
-
 const MAZE_OPTIONS: ReadonlyArray<{ id: MazePreset; label: string }> = [
-  { id: 'weighted-canyon', label: 'Weighted Canyon' },
   { id: 'recursive-division', label: 'Recursive Maze' },
   { id: 'spiral-corridor', label: 'Spiral Corridor' },
   { id: 'random-obstacles', label: 'Random Scatter' },
@@ -65,17 +57,18 @@ interface PathfinderVisualizerProps {
 }
 
 export function PathfinderVisualizer({
-  initialAlgorithm = 'astar',
+  initialAlgorithm = DEFAULT_VISIBLE_ALGORITHM,
   theme,
   onToggleTheme,
   onBackToWelcome,
 }: PathfinderVisualizerProps) {
-  const [grid, setGrid] = useState<CellData[][]>(() => createStarterGrid());
+  const [grid, setGrid] = useState<CellData[][]>(() =>
+    createEmptyGrid(GRID_ROWS, GRID_COLS)
+  );
   const [start, setStart] = useState<Coord>(INITIAL_START);
   const [target, setTarget] = useState<Coord>(INITIAL_TARGET);
 
   const [algorithm, setAlgorithm] = useState<AlgorithmId>(initialAlgorithm);
-  const [heuristic, setHeuristic] = useState<HeuristicId>('manhattan');
   const [allowDiagonal, setAllowDiagonal] = useState<boolean>(false);
   const [showCosts, setShowCosts] = useState<boolean>(false);
 
@@ -89,6 +82,8 @@ export function PathfinderVisualizer({
   const [frame, setFrame] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [hoveredCell, setHoveredCell] = useState<Coord | null>(null);
+  const [isTourOpen, setIsTourOpen] = useState<boolean>(false);
+  const [isNotesOpen, setIsNotesOpen] = useState<boolean>(false);
 
   const isFinished = trace !== null && frame >= trace.totalFrames;
 
@@ -123,14 +118,13 @@ export function PathfinderVisualizer({
     setIsEditingSpeed(false);
   };
 
-  // Recompute trace live when algorithm/heuristic/diagonal changes if a trace is already visible
+  // Recompute trace live when algorithm or movement topology changes if a trace is already visible
   const recomputeTrace = useCallback(
     (
       nextGrid: CellData[][],
       nextStart: Coord,
       nextTarget: Coord,
       nextAlgo: AlgorithmId,
-      nextHeuristic: HeuristicId,
       nextDiag: boolean,
       snapToEnd: boolean
     ) => {
@@ -139,7 +133,7 @@ export function PathfinderVisualizer({
         nextStart,
         nextTarget,
         nextAlgo,
-        nextHeuristic,
+        'manhattan',
         nextDiag
       );
       setTrace(nextTrace);
@@ -183,28 +177,21 @@ export function PathfinderVisualizer({
       setIsPlaying(true);
       return;
     }
-    recomputeTrace(grid, start, target, algorithm, heuristic, allowDiagonal, false);
+    recomputeTrace(grid, start, target, algorithm, allowDiagonal, false);
   };
 
   const handleSelectAlgorithm = (nextAlgo: AlgorithmId) => {
     setAlgorithm(nextAlgo);
     setBrush('default');
     if (trace) {
-      recomputeTrace(grid, start, target, nextAlgo, heuristic, allowDiagonal, !isPlaying && isFinished);
-    }
-  };
-
-  const handleChangeHeuristic = (nextHeuristic: HeuristicId) => {
-    setHeuristic(nextHeuristic);
-    if (trace) {
-      recomputeTrace(grid, start, target, algorithm, nextHeuristic, allowDiagonal, !isPlaying && isFinished);
+      recomputeTrace(grid, start, target, nextAlgo, allowDiagonal, !isPlaying && isFinished);
     }
   };
 
   const handleChangeAllowDiagonal = (nextDiag: boolean) => {
     setAllowDiagonal(nextDiag);
     if (trace) {
-      recomputeTrace(grid, start, target, algorithm, heuristic, nextDiag, !isPlaying && isFinished);
+      recomputeTrace(grid, start, target, algorithm, nextDiag, !isPlaying && isFinished);
     }
   };
 
@@ -212,7 +199,7 @@ export function PathfinderVisualizer({
     setIsPlaying(false);
     if (!trace) {
       setBrush('default');
-      const nextTrace = runPathfinding(grid, start, target, algorithm, heuristic, allowDiagonal);
+      const nextTrace = runPathfinding(grid, start, target, algorithm, 'manhattan', allowDiagonal);
       setTrace(nextTrace);
       setFrame(Math.min(1, nextTrace.totalFrames));
       return;
@@ -278,7 +265,7 @@ export function PathfinderVisualizer({
           start,
           target,
           algorithm,
-          heuristic,
+          'manhattan',
           allowDiagonal
         );
         setTrace(nextTrace);
@@ -310,7 +297,7 @@ export function PathfinderVisualizer({
         nextStart,
         nextTarget,
         algorithm,
-        heuristic,
+        'manhattan',
         allowDiagonal
       );
       setTrace(nextTrace);
@@ -334,61 +321,51 @@ export function PathfinderVisualizer({
         onBackToWelcome={onBackToWelcome}
         theme={theme}
         onToggleTheme={onToggleTheme}
+        onOpenTour={() => setIsTourOpen(true)}
+        onOpenNotes={() => setIsNotesOpen(true)}
       />
 
       <main
         id="stage"
         className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 overflow-x-clip"
       >
-        {/* Mobile 2-row algorithm selector (Row 1: 3 shorter names left-aligned & evenly spaced; Row 2: 2 longer names centered) */}
-        <nav
-          aria-label="Select pathfinding algorithm"
-          className="md:hidden mb-4 p-1.5 rounded-xl bg-slate-200/75 dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 flex flex-col gap-1.5"
-        >
-          {/* Row 1: 3 shorter algorithm names */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {MOBILE_ALGO_ROW_1.map((id) => {
-              const algo = ALGORITHMS[id];
-              const active = algorithm === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => handleSelectAlgorithm(id)}
-                  className={`min-h-10 px-2 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors text-center cursor-pointer ${
-                    active
-                      ? 'bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-xs'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {algo.shortLabel}
-                </button>
-              );
-            })}
-          </div>
+        {/* Mobile algorithm selector + Algorithm Notes button beside it */}
+        <div className="md:hidden mb-4 flex flex-wrap sm:flex-nowrap items-stretch gap-2">
+          <nav
+            data-tour="algo-mobile"
+            aria-label="Select pathfinding algorithm"
+            className="flex-1 min-w-[235px] p-1.5 rounded-xl bg-slate-200/75 dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800"
+          >
+            <div className="grid grid-cols-3 gap-1.5">
+              {VISIBLE_ALGORITHM_LIST.map((algo) => {
+                const active = algorithm === algo.id;
+                return (
+                  <button
+                    key={algo.id}
+                    type="button"
+                    onClick={() => handleSelectAlgorithm(algo.id)}
+                    className={`min-h-10 px-1.5 py-2 text-[11px] sm:text-xs font-medium rounded-lg whitespace-nowrap transition-colors text-center cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-xs'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {algo.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
 
-          {/* Row 2: 2 remaining longer algorithm names, centered */}
-          <div className="flex items-center justify-center gap-1.5">
-            {MOBILE_ALGO_ROW_2.map((id) => {
-              const algo = ALGORITHMS[id];
-              const active = algorithm === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => handleSelectAlgorithm(id)}
-                  className={`min-h-10 px-4 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-xs'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {algo.shortLabel}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+          <button
+            type="button"
+            onClick={() => setIsNotesOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-[#FF6B2B] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+          >
+            <Code2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Algorithm Notes</span>
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 sm:gap-6 items-start">
           {/* Left Stage: Interactive Pathfinding Workspace */}
@@ -397,6 +374,7 @@ export function PathfinderVisualizer({
             <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               {/* Drawing Brush Segmented Control */}
               <div
+                data-tour="grid-brushes"
                 role="group"
                 aria-label="Grid interaction mode"
                 className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/75 dark:bg-[#0B1120] border border-transparent dark:border-slate-800 rounded-lg max-w-full"
@@ -453,7 +431,7 @@ export function PathfinderVisualizer({
               </div>
 
               {/* Maze Presets & Board Actions */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div data-tour="board-actions" className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor="maze-preset-select">
                   Generate maze pattern
                 </label>
@@ -515,7 +493,10 @@ export function PathfinderVisualizer({
             />
 
             {/* Playback & Step Scrubber Bar */}
-            <div className="w-full bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-3 sm:gap-4 transition-colors">
+            <div
+              data-tour="playback-bar"
+              className="w-full bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-3 sm:gap-4 transition-colors"
+            >
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -704,8 +685,6 @@ export function PathfinderVisualizer({
           {/* Right Stage: Control & Concept Deck */}
           <ControlDeck
             algorithm={algorithm}
-            heuristic={heuristic}
-            onChangeHeuristic={handleChangeHeuristic}
             allowDiagonal={allowDiagonal}
             onChangeAllowDiagonal={handleChangeAllowDiagonal}
             showCosts={showCosts}
@@ -716,6 +695,9 @@ export function PathfinderVisualizer({
           />
         </div>
       </main>
+
+      <GuidedTour isOpen={isTourOpen} onClose={() => setIsTourOpen(false)} />
+      <AlgorithmNotesModal isOpen={isNotesOpen} onClose={() => setIsNotesOpen(false)} />
     </div>
   );
 }

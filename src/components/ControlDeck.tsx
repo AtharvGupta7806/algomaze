@@ -8,14 +8,11 @@ import {
 import {
   ALGORITHMS,
   AlgorithmId,
-  HeuristicId,
   SearchTrace,
 } from '../types';
 
 interface ControlDeckProps {
   algorithm: AlgorithmId;
-  heuristic: HeuristicId;
-  onChangeHeuristic: (h: HeuristicId) => void;
   allowDiagonal: boolean;
   onChangeAllowDiagonal: (allow: boolean) => void;
   showCosts: boolean;
@@ -25,12 +22,6 @@ interface ControlDeckProps {
   isPlaying: boolean;
 }
 
-const HEURISTICS: ReadonlyArray<{ id: HeuristicId; label: string }> = [
-  { id: 'manhattan', label: 'Manhattan' },
-  { id: 'euclidean', label: 'Euclidean' },
-  { id: 'octile', label: 'Octile' },
-];
-
 function formatNumber(n: number): string {
   if (Math.abs(n - Math.round(n)) < 0.05) return String(Math.round(n));
   return n.toFixed(1);
@@ -38,8 +29,6 @@ function formatNumber(n: number): string {
 
 export function ControlDeck({
   algorithm,
-  heuristic,
-  onChangeHeuristic,
   allowDiagonal,
   onChangeAllowDiagonal,
   showCosts,
@@ -154,48 +143,6 @@ export function ControlDeck({
         >
           Parameters
         </h2>
-
-        {/* Heuristic Selector */}
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
-            <span className="font-medium text-slate-700 dark:text-slate-300">
-              Heuristic Function
-            </span>
-            {!meta.usesHeuristic && (
-              <span className="text-slate-400 dark:text-slate-500">
-                Not used by {meta.shortLabel}
-              </span>
-            )}
-          </div>
-          <div
-            role="group"
-            aria-label="Heuristic function"
-            className={`grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-lg ${
-              !meta.usesHeuristic ? 'opacity-50' : ''
-            }`}
-          >
-            {HEURISTICS.map((item) => {
-              const active = heuristic === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={!meta.usesHeuristic}
-                  onClick={() => onChangeHeuristic(item.id)}
-                  className={`py-1.5 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate focus-visible:outline-2 focus-visible:outline-indigo-600 ${
-                    !meta.usesHeuristic
-                      ? 'cursor-not-allowed text-slate-500 dark:text-slate-500'
-                      : active
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs cursor-pointer'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         {/* Movement Topology */}
         <div className="flex flex-col gap-1.5">

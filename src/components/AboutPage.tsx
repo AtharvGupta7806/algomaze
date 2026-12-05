@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { AlgorithmId } from '../types';
+import { AlgorithmId, DEFAULT_VISIBLE_ALGORITHM } from '../types';
 
 interface AboutPageProps {
   onBack: () => void;
@@ -52,15 +52,15 @@ export function AboutPage({
           </p>
           <p>
             I created <span className="text-[#FF6B2B] font-semibold">AlgoMaze</span> to turn
-            classic graph and pathfinding algorithms—like A*, Dijkstra, Greedy Best-First,
-            Breadth-First, and Depth-First Search—into something visual, hands-on, and intuitive
+            classic graph and pathfinding algorithms—like Breadth-First Search, Depth-First
+            Search, and Dijkstra&apos;s Algorithm—into something visual, hands-on, and intuitive
             to explore step by step.
           </p>
 
           <div className="pt-6 border-t border-slate-800 flex flex-wrap items-center gap-4">
             <button
               type="button"
-              onClick={() => onEnterVisualizer('astar')}
+              onClick={() => onEnterVisualizer(DEFAULT_VISIBLE_ALGORITHM)}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <span>Explore AlgoMaze</span>

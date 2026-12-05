@@ -91,43 +91,6 @@ function generateRecursiveDivision(start: Coord, target: Coord): CellData[][] {
   return grid;
 }
 
-function generateWeightedCanyon(start: Coord, target: Coord): CellData[][] {
-  const grid = createEmptyGrid();
-  const rows = grid.length;
-  const cols = grid[0].length;
-  const midC = Math.floor(cols / 2);
-
-  // Heavy terrain band across the middle with a few stone outcrops
-  for (let r = 2; r < rows - 2; r++) {
-    for (let c = midC - 4; c <= midC + 4; c++) {
-      if (isProtected(r, c, start, target)) continue;
-      const dist = Math.abs(c - midC) + Math.abs(r - Math.floor(rows / 2)) * 0.4;
-      if (dist <= 5.2) {
-        grid[r][c].weight = TERRAIN_WEIGHT;
-      }
-    }
-  }
-
-  // Framing canyon walls with clear upper and lower bypasses
-  for (let r = 4; r < rows - 4; r++) {
-    if (r === Math.floor(rows / 2) || r === Math.floor(rows / 2) - 1) continue;
-    if (!isProtected(r, midC - 6, start, target)) grid[r][midC - 6].isWall = true;
-    if (!isProtected(r, midC + 6, start, target)) grid[r][midC + 6].isWall = true;
-  }
-
-  // Secondary weighted ridge on the right
-  for (let r = 1; r < rows - 5; r++) {
-    for (let c = midC + 8; c <= midC + 10; c++) {
-      if (c < cols - 1 && !isProtected(r, c, start, target)) {
-        grid[r][c].weight = TERRAIN_WEIGHT;
-      }
-    }
-  }
-
-  clearAroundEndpoints(grid, start, target);
-  return grid;
-}
-
 function generateSpiralCorridor(start: Coord, target: Coord): CellData[][] {
   const grid = createEmptyGrid();
   const rows = grid.length;
@@ -197,8 +160,6 @@ export function generateMazePreset(
   switch (preset) {
     case 'recursive-division':
       return generateRecursiveDivision(start, target);
-    case 'weighted-canyon':
-      return generateWeightedCanyon(start, target);
     case 'spiral-corridor':
       return generateSpiralCorridor(start, target);
     case 'random-obstacles':

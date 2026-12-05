@@ -3,7 +3,7 @@ import { AboutPage } from './components/AboutPage';
 import { ContactPage } from './components/ContactPage';
 import { PathfinderVisualizer } from './components/PathfinderVisualizer';
 import { WelcomePage } from './components/WelcomePage';
-import { AlgorithmId } from './types';
+import { AlgorithmId, DEFAULT_VISIBLE_ALGORITHM } from './types';
 
 type PageView = 'welcome' | 'visualizer' | 'contact' | 'about';
 export type ThemeMode = 'dark' | 'light';
@@ -22,7 +22,9 @@ function getInitialTheme(): ThemeMode {
 
 export default function App() {
   const [view, setView] = useState<PageView>('welcome');
-  const [selectedAlgorithm, setSelectedAlgorithm] = useState<AlgorithmId>('astar');
+  const [selectedAlgorithm, setSelectedAlgorithm] = useState<AlgorithmId>(
+    DEFAULT_VISIBLE_ALGORITHM
+  );
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
 
   useEffect(() => {

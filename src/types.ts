@@ -6,7 +6,6 @@ export type BrushTool = 'default' | 'wall' | 'weight' | 'erase';
 
 export type MazePreset =
   | 'recursive-division'
-  | 'weighted-canyon'
   | 'spiral-corridor'
   | 'random-obstacles';
 
@@ -128,6 +127,14 @@ export const ALGORITHM_LIST: AlgorithmMeta[] = [
   ALGORITHMS.bfs,
   ALGORITHMS.dfs,
 ];
+
+export const VISIBLE_ALGORITHM_LIST: AlgorithmMeta[] = [
+  ALGORITHMS.bfs,
+  ALGORITHMS.dfs,
+  ALGORITHMS.dijkstra,
+];
+
+export const DEFAULT_VISIBLE_ALGORITHM: AlgorithmId = 'bfs';
 
 export function coordKey(row: number, col: number): string {
   return `${row},${col}`;
