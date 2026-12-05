@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Crosshair, Mountain, Navigation } from 'lucide-react';
+import { Crosshair, Navigation } from 'lucide-react';
 import {
   AlgorithmId,
   BrushTool,
@@ -16,6 +16,7 @@ interface GridBoardProps {
   trace: SearchTrace | null;
   frame: number;
   brush: BrushTool;
+  terrainWeight: number;
   algorithm: AlgorithmId;
   showCosts: boolean;
   onPaintCell: (row: number, col: number, tool: BrushTool) => void;
@@ -39,6 +40,7 @@ export function GridBoard({
   trace,
   frame,
   brush,
+  terrainWeight,
   algorithm,
   showCosts,
   onPaintCell,
@@ -94,7 +96,7 @@ export function GridBoard({
       dragModeRef.current = nextTool;
       onPaintCell(row, col, nextTool);
     } else if (brush === 'weight') {
-      const nextTool: BrushTool = cell.weight > 1 ? 'erase' : 'weight';
+      const nextTool: BrushTool = cell.weight === terrainWeight ? 'erase' : 'weight';
       dragModeRef.current = nextTool;
       onPaintCell(row, col, nextTool);
     } else {
@@ -196,7 +198,11 @@ export function GridBoard({
                   : 'bg-sky-300/85 dark:bg-sky-500/75';
             } else if (cell.weight > 1) {
               cellBg =
-                'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/80 dark:hover:bg-amber-900/80';
+                cell.weight >= 15
+                  ? 'bg-amber-200 hover:bg-amber-300/80 dark:bg-amber-900/90 dark:hover:bg-amber-800/90'
+                  : cell.weight >= 5
+                    ? 'bg-amber-100 hover:bg-amber-200/80 dark:bg-amber-950/90 dark:hover:bg-amber-900/85'
+                    : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/70';
             }
 
             const costValue =
@@ -226,7 +232,7 @@ export function GridBoard({
                       : cell.isWall
                         ? ', Wall'
                         : cell.weight > 1
-                          ? ', Weighted terrain cost 5'
+                          ? `, Weighted terrain cost ${cell.weight}`
                           : ''
                 }`}
                 onPointerDown={(e) => handleCellPointerDown(cell.row, cell.col, e)}
@@ -260,14 +266,15 @@ export function GridBoard({
                   !isPath &&
                   cell.weight > 1 &&
                   !showCosts && (
-                    <Mountain
-                      className={`w-1.5 h-1.5 sm:w-3 sm:h-3 shrink-0 ${
+                    <span
+                      className={`font-mono text-[6px] sm:text-[9px] md:text-[10px] leading-none font-semibold tabular-nums pointer-events-none ${
                         isVisited || isFrontier
-                          ? 'text-amber-800/85 dark:text-amber-200'
-                          : 'text-amber-600/80 dark:text-amber-400'
+                          ? 'text-amber-900 dark:text-amber-100'
+                          : 'text-amber-800 dark:text-amber-300'
                       }`}
-                      aria-hidden="true"
-                    />
+                    >
+                      {cell.weight}
+                    </span>
                   )}
 
                 {!isStart && !isTarget && !cell.isWall && costValue !== null && (

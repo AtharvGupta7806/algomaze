@@ -131,7 +131,11 @@ function generateSpiralCorridor(start: Coord, target: Coord): CellData[][] {
   return grid;
 }
 
-function generateRandomObstacles(start: Coord, target: Coord): CellData[][] {
+function generateRandomObstacles(
+  start: Coord,
+  target: Coord,
+  terrainWeight = TERRAIN_WEIGHT
+): CellData[][] {
   const grid = createEmptyGrid();
   const rows = grid.length;
   const cols = grid[0].length;
@@ -143,7 +147,7 @@ function generateRandomObstacles(start: Coord, target: Coord): CellData[][] {
       if (roll < 0.26) {
         grid[r][c].isWall = true;
       } else if (roll < 0.36) {
-        grid[r][c].weight = TERRAIN_WEIGHT;
+        grid[r][c].weight = terrainWeight;
       }
     }
   }
@@ -155,7 +159,8 @@ function generateRandomObstacles(start: Coord, target: Coord): CellData[][] {
 export function generateMazePreset(
   preset: MazePreset,
   start: Coord,
-  target: Coord
+  target: Coord,
+  terrainWeight = TERRAIN_WEIGHT
 ): CellData[][] {
   switch (preset) {
     case 'recursive-division':
@@ -163,6 +168,6 @@ export function generateMazePreset(
     case 'spiral-corridor':
       return generateSpiralCorridor(start, target);
     case 'random-obstacles':
-      return generateRandomObstacles(start, target);
+      return generateRandomObstacles(start, target, terrainWeight);
   }
 }

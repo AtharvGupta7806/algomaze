@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -31,6 +32,15 @@ interface MeasuredTarget {
   rx: number;
 }
 
+interface BoxRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
 interface TourItem {
   badge?: string;
   label: string;
@@ -58,7 +68,7 @@ const TOUR_SLIDES: ReadonlyArray<TourSlide> = [
         id: 'algo-nav',
         selectors: ['[data-tour="algo-desktop"]', '[data-tour="algo-mobile"]'],
         padX: 10,
-        padY: 8,
+        padY: 6,
       },
     ],
     items: [
@@ -89,8 +99,8 @@ const TOUR_SLIDES: ReadonlyArray<TourSlide> = [
       {
         id: 'grid-brushes',
         selectors: ['[data-tour="grid-brushes"]'],
-        padX: 8,
-        padY: 6,
+        padX: 6,
+        padY: 5,
       },
     ],
     items: [
@@ -104,8 +114,9 @@ const TOUR_SLIDES: ReadonlyArray<TourSlide> = [
         description: 'Click or drag across cells to create impassable obstacles.',
       },
       {
-        label: 'Terrain (5×)',
-        description: 'Paint weighted terrain cells that cost 5× more to cross.',
+        label: 'Terrain',
+        description:
+          'Paint weighted terrain cells with any custom cost (default 5×) by editing the weight value.',
       },
       {
         label: 'Erase',
@@ -124,22 +135,22 @@ const TOUR_SLIDES: ReadonlyArray<TourSlide> = [
         id: 'run-btn',
         selectors: ['[data-tour="run-btn"]'],
         badge: '1',
-        padX: 8,
-        padY: 6,
+        padX: 6,
+        padY: 5,
       },
       {
         id: 'board-actions',
         selectors: ['[data-tour="board-actions"]'],
         badge: '2',
-        padX: 8,
-        padY: 6,
+        padX: 6,
+        padY: 5,
       },
       {
         id: 'playback-bar',
         selectors: ['[data-tour="playback-bar"]'],
         badge: '3',
-        padX: 8,
-        padY: 6,
+        padX: 6,
+        padY: 5,
       },
     ],
     items: [
@@ -179,7 +190,7 @@ function clamp(val: number, min: number, max: number): number {
 }
 
 function computeConnector(
-  modalRect: DOMRect,
+  modalRect: BoxRect,
   target: MeasuredTarget
 ): ConnectorGeometry | null {
   const tx = target.x + target.width / 2;
@@ -282,7 +293,8 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
   const [slideIndex, setSlideIndex] = useState(0);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [measuredTargets, setMeasuredTargets] = useState<MeasuredTarget[]>([]);
-  const [modalRect, setModalRect] = useState<DOMRect | null>(null);
+  const [modalRect, setModalRect] = useState<BoxRect | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
 
   const slide = TOUR_SLIDES[slideIndex];
@@ -319,8 +331,13 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
   const measurePositions = useCallback(() => {
     if (!isOpen) return;
 
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    // Measure the actual fixed overlay box (excludes scrollbars and matches SVG 1:1)
+    const overlayBox = overlayRef.current?.getBoundingClientRect();
+    const ox = overlayBox ? overlayBox.left : 0;
+    const oy = overlayBox ? overlayBox.top : 0;
+    const vw = overlayBox ? overlayBox.width : document.documentElement.clientWidth;
+    const vh = overlayBox ? overlayBox.height : document.documentElement.clientHeight;
+
     setViewport({ width: vw, height: vh });
 
     const nextTargets: MeasuredTarget[] = [];
@@ -328,29 +345,47 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
       const el = findVisibleElement(spec.selectors);
       if (!el) continue;
       const rect = el.getBoundingClientRect();
-      const padX = spec.padX ?? 8;
-      const padY = spec.padY ?? 6;
-      const x = Math.max(2, rect.left - padX);
-      const y = Math.max(2, rect.top - padY);
-      const width = Math.min(vw - x - 2, rect.width + padX * 2);
-      const height = Math.min(vh - y - 2, rect.height + padY * 2);
-      const rx = Math.min(height / 2, 18);
+      const padX = spec.padX ?? 6;
+      const padY = spec.padY ?? 5;
 
-      nextTargets.push({
-        id: spec.id,
-        badge: spec.badge,
-        x,
-        y,
-        width,
-        height,
-        rx,
-      });
+      const rawLeft = rect.left - ox - padX;
+      const rawTop = rect.top - oy - padY;
+      const rawRight = rect.right - ox + padX;
+      const rawBottom = rect.bottom - oy + padY;
+
+      const x = Math.max(2, rawLeft);
+      const y = Math.max(2, rawTop);
+      const right = Math.min(vw - 2, rawRight);
+      const bottom = Math.min(vh - 2, rawBottom);
+      const width = Math.max(0, right - x);
+      const height = Math.max(0, bottom - y);
+      const rx = Math.min(height / 2, 16);
+
+      if (width > 0 && height > 0) {
+        nextTargets.push({
+          id: spec.id,
+          badge: spec.badge,
+          x,
+          y,
+          width,
+          height,
+          rx,
+        });
+      }
     }
 
     setMeasuredTargets(nextTargets);
 
     if (modalRef.current) {
-      setModalRect(modalRef.current.getBoundingClientRect());
+      const m = modalRef.current.getBoundingClientRect();
+      setModalRect({
+        left: m.left - ox,
+        top: m.top - oy,
+        right: m.right - ox,
+        bottom: m.bottom - oy,
+        width: m.width,
+        height: m.height,
+      });
     }
   }, [isOpen, slide]);
 
@@ -382,14 +417,19 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
 
     measurePositions();
     // Secondary ticks in case layout or smooth scrolling settles shortly after open/slide switch
-    const t1 = window.setTimeout(measurePositions, 120);
-    const t2 = window.setTimeout(measurePositions, 350);
+    const t1 = window.setTimeout(measurePositions, 100);
+    const t2 = window.setTimeout(measurePositions, 320);
 
     window.addEventListener('resize', scheduleMeasure);
     window.addEventListener('scroll', scheduleMeasure, true);
+    window.visualViewport?.addEventListener('resize', scheduleMeasure);
+    window.visualViewport?.addEventListener('scroll', scheduleMeasure);
 
     const observer = new ResizeObserver(scheduleMeasure);
-    observer.observe(document.body);
+    observer.observe(document.documentElement);
+    if (overlayRef.current) {
+      observer.observe(overlayRef.current);
+    }
     if (modalRef.current) {
       observer.observe(modalRef.current);
     }
@@ -400,6 +440,8 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
       window.clearTimeout(t2);
       window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('scroll', scheduleMeasure, true);
+      window.visualViewport?.removeEventListener('resize', scheduleMeasure);
+      window.visualViewport?.removeEventListener('scroll', scheduleMeasure);
       observer.disconnect();
     };
   }, [isOpen, measurePositions]);
@@ -412,8 +454,9 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
         .filter((c): c is ConnectorGeometry => c !== null)
     : [];
 
-  return (
+  return createPortal(
     <div
+      ref={overlayRef}
       className="fixed inset-0 z-50"
       role="dialog"
       aria-modal="true"
@@ -421,7 +464,7 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
     >
       {/* Click-outside backdrop catcher */}
       <div
-        className="fixed inset-0 cursor-pointer"
+        className="absolute inset-0 cursor-pointer"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -429,10 +472,11 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
       {/* SVG Spotlight Overlay + Glowing Outlines + Curved Connector Lines */}
       {viewport.width > 0 && viewport.height > 0 && (
         <svg
-          className="fixed inset-0 w-full h-full pointer-events-none"
+          className="absolute inset-0 w-full h-full pointer-events-none"
           width={viewport.width}
           height={viewport.height}
           viewBox={`0 0 ${viewport.width} ${viewport.height}`}
+          preserveAspectRatio="none"
           aria-hidden="true"
         >
           <defs>
@@ -480,16 +524,16 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
             <g key={`ring-${target.id}`}>
               {/* Soft outer halo */}
               <rect
-                x={target.x - 4}
-                y={target.y - 4}
-                width={target.width + 8}
-                height={target.height + 8}
-                rx={target.rx + 4}
-                ry={target.rx + 4}
+                x={target.x - 3}
+                y={target.y - 3}
+                width={target.width + 6}
+                height={target.height + 6}
+                rx={target.rx + 3}
+                ry={target.rx + 3}
                 fill="none"
                 stroke="#FF6B2B"
-                strokeOpacity="0.32"
-                strokeWidth="5"
+                strokeOpacity="0.3"
+                strokeWidth="4"
               />
               {/* Crisp spotlight ring */}
               <rect
@@ -507,12 +551,12 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
               {/* Numbered circular callout badge on multi-target slides */}
               {target.badge && (
                 <g
-                  transform={`translate(${Math.max(14, target.x + 2)}, ${Math.max(14, target.y + 2)})`}
+                  transform={`translate(${Math.max(13, target.x)}, ${Math.max(13, target.y)})`}
                 >
                   <circle
                     cx="0"
                     cy="0"
-                    r="11"
+                    r="10.5"
                     fill="#FF6B2B"
                     stroke="#0B1120"
                     strokeWidth="2"
@@ -561,7 +605,7 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
       )}
 
       {/* Compact Centered Tour Modal Card */}
-      <div className="fixed inset-0 flex items-center justify-center p-4 pointer-events-none">
+      <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
         <div
           ref={modalRef}
           className="pointer-events-auto w-full max-w-md max-h-[78vh] flex flex-col rounded-2xl bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md border border-slate-200 dark:border-slate-700/80 shadow-[0_24px_64px_rgba(0,0,0,0.55)] text-slate-900 dark:text-slate-100 overflow-hidden"
@@ -690,6 +734,7 @@ export function GuidedTour({ isOpen, onClose }: GuidedTourProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Code2, Copy, X } from 'lucide-react';
 
 interface AlgorithmNotesModalProps {
@@ -445,7 +446,7 @@ export function AlgorithmNotesModal({ isOpen, onClose }: AlgorithmNotesModalProp
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -527,6 +528,7 @@ export function AlgorithmNotesModal({ isOpen, onClose }: AlgorithmNotesModalProp
           })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

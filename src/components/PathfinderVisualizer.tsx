@@ -42,6 +42,8 @@ const INITIAL_TARGET: Coord = { row: 9, col: 30 };
 
 const MIN_SPEED = 1;
 const MAX_SPEED = 10;
+const MIN_TERRAIN_WEIGHT = 2;
+const MAX_TERRAIN_WEIGHT = 999;
 
 const MAZE_OPTIONS: ReadonlyArray<{ id: MazePreset; label: string }> = [
   { id: 'recursive-division', label: 'Recursive Maze' },
@@ -73,6 +75,10 @@ export function PathfinderVisualizer({
   const [showCosts, setShowCosts] = useState<boolean>(false);
 
   const [brush, setBrush] = useState<BrushTool>('default');
+  const [terrainWeight, setTerrainWeight] = useState<number>(TERRAIN_WEIGHT);
+  const [terrainWeightInput, setTerrainWeightInput] = useState<string>(
+    String(TERRAIN_WEIGHT)
+  );
   const [speed, setSpeed] = useState<number>(6); // 1 (slow) to 10 (fast)
   const [isEditingSpeed, setIsEditingSpeed] = useState<boolean>(false);
   const [speedInput, setSpeedInput] = useState<string>('6');
@@ -116,6 +122,31 @@ export function PathfinderVisualizer({
   const cancelSpeedEdit = () => {
     setSpeedInput(String(speed));
     setIsEditingSpeed(false);
+  };
+
+  const handleTerrainWeightChange = (raw: string) => {
+    const digitsOnly = raw.replace(/[^\d]/g, '').slice(0, 3);
+    setTerrainWeightInput(digitsOnly);
+    if (digitsOnly !== '') {
+      const parsed = Number(digitsOnly);
+      if (Number.isFinite(parsed) && parsed >= MIN_TERRAIN_WEIGHT) {
+        setTerrainWeight(Math.min(MAX_TERRAIN_WEIGHT, parsed));
+      }
+    }
+  };
+
+  const commitTerrainWeight = () => {
+    const parsed = Number(terrainWeightInput);
+    if (terrainWeightInput !== '' && Number.isFinite(parsed)) {
+      const clamped = Math.max(
+        MIN_TERRAIN_WEIGHT,
+        Math.min(MAX_TERRAIN_WEIGHT, Math.round(parsed))
+      );
+      setTerrainWeight(clamped);
+      setTerrainWeightInput(String(clamped));
+    } else {
+      setTerrainWeightInput(String(terrainWeight));
+    }
   };
 
   // Recompute trace live when algorithm or movement topology changes if a trace is already visible
@@ -234,7 +265,7 @@ export function PathfinderVisualizer({
     setFrame(0);
     setHoveredCell(null);
     setBrush('default');
-    setGrid(() => generateMazePreset(preset, start, target));
+    setGrid(() => generateMazePreset(preset, start, target, terrainWeight));
   };
 
   const handlePaintCell = (row: number, col: number, tool: BrushTool) => {
@@ -246,7 +277,7 @@ export function PathfinderVisualizer({
     setGrid((prev) => {
       const existing = prev[row][col];
       const nextIsWall = tool === 'wall';
-      const nextWeight = tool === 'weight' ? TERRAIN_WEIGHT : 1;
+      const nextWeight = tool === 'weight' ? terrainWeight : 1;
       if (existing.isWall === nextIsWall && existing.weight === nextWeight) {
         return prev;
       }
@@ -404,18 +435,60 @@ export function PathfinderVisualizer({
                   <BrickWall className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Wall</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setBrush('weight')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                <div
+                  className={`inline-flex items-center gap-1 rounded-md transition-colors ${
                     brush === 'weight'
                       ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <Mountain className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  <span>Terrain (5×)</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setBrush('weight')}
+                    className="inline-flex items-center gap-1.5 pl-2.5 sm:pl-3 pr-1 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer"
+                  >
+                    <Mountain className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    <span>Terrain</span>
+                  </button>
+                  <label className="sr-only" htmlFor="terrain-weight-input">
+                    Custom terrain weight (2 to 999)
+                  </label>
+                  <div className="inline-flex items-center pr-2">
+                    <input
+                      id="terrain-weight-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={terrainWeightInput}
+                      title="Set custom terrain weight (2–999)"
+                      aria-label="Custom terrain weight (2 to 999)"
+                      onFocus={(e) => {
+                        setBrush('weight');
+                        e.currentTarget.select();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setBrush('weight');
+                      }}
+                      onChange={(e) => handleTerrainWeightChange(e.target.value)}
+                      onBlur={commitTerrainWeight}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          commitTerrainWeight();
+                          e.currentTarget.blur();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          setTerrainWeightInput(String(terrainWeight));
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      className="w-9 px-1 py-0.5 text-center font-mono text-[11px] font-semibold tabular-nums rounded border border-amber-400/60 dark:border-amber-500/50 bg-amber-50/80 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 focus:outline-none focus:border-amber-500"
+                    />
+                    <span className="ml-0.5 font-mono text-[11px] text-amber-700 dark:text-amber-300 select-none">
+                      ×
+                    </span>
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={() => setBrush('erase')}
@@ -485,6 +558,7 @@ export function PathfinderVisualizer({
               trace={trace}
               frame={frame}
               brush={brush}
+              terrainWeight={terrainWeight}
               algorithm={algorithm}
               showCosts={showCosts}
               onPaintCell={handlePaintCell}
@@ -638,10 +712,10 @@ export function PathfinderVisualizer({
                   <span>Wall</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-xs bg-amber-50 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-700 inline-flex items-center justify-center">
-                    <Mountain className="w-2.5 h-2.5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                  <span className="min-w-4 px-0.5 h-4 rounded-xs bg-amber-100 dark:bg-amber-950/90 border border-amber-300 dark:border-amber-700 inline-flex items-center justify-center font-mono text-[9px] font-semibold text-amber-800 dark:text-amber-300 tabular-nums">
+                    {terrainWeight}
                   </span>
-                  <span>Terrain 5×</span>
+                  <span>Terrain ({terrainWeight}×)</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-4 h-4 rounded-xs bg-sky-300 dark:bg-sky-500/80 border border-sky-400 dark:border-sky-400 inline-block" aria-hidden="true" />
