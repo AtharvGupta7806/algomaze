@@ -44,6 +44,28 @@
   }
 }
 
+@keyframes welcome-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes visualizer-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-cell-pop {
   animation: cell-pop 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -52,9 +74,42 @@
   animation: path-pulse 190ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.welcome-fade-up {
+  opacity: 0;
+  animation: welcome-fade-up 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.welcome-delay-1 {
+  animation-delay: 80ms;
+}
+
+.welcome-delay-2 {
+  animation-delay: 160ms;
+}
+
+.welcome-delay-3 {
+  animation-delay: 240ms;
+}
+
+.welcome-delay-4 {
+  animation-delay: 320ms;
+}
+
+.welcome-delay-5 {
+  animation-delay: 400ms;
+}
+
+.visualizer-enter {
+  animation: visualizer-enter 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-cell-pop,
-  .animate-path-pop {
+  .animate-path-pop,
+  .welcome-fade-up,
+  .visualizer-enter {
     animation: none;
+    opacity: 1;
+    transform: none;
   }
 }

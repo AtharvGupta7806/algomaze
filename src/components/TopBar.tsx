@@ -7,6 +7,7 @@ interface TopBarProps {
   isPlaying: boolean;
   isFinished: boolean;
   onPrimaryAction: () => void;
+  onBackToWelcome: () => void;
 }
 
 export function TopBar({
@@ -15,17 +16,19 @@ export function TopBar({
   isPlaying,
   isFinished,
   onPrimaryAction,
+  onBackToWelcome,
 }: TopBarProps) {
   return (
     <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single-line Brand Wordmark */}
-        <a
-          href="#stage"
-          className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 rounded"
+        <button
+          type="button"
+          onClick={onBackToWelcome}
+          className="font-display text-lg font-bold tracking-tight text-[#E05212] hover:text-[#C2410C] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E05212] rounded"
         >
           Pathfinder
-        </a>
+        </button>
 
         {/* Zone 2: Clean single-line algorithm links */}
         <nav
