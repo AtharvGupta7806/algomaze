@@ -67,6 +67,15 @@ export function PathfinderVisualizer({
   const [grid, setGrid] = useState<CellData[][]>(() =>
     createEmptyGrid(GRID_ROWS, GRID_COLS)
   );
+  // Always holds the newest grid, including edits made earlier in the same event. A single
+  // pointer move can paint several cells in a row, and each call has to build on the one
+  // before it. All grid changes go through commitGrid so state and ref never diverge.
+  const gridRef = useRef<CellData[][]>(grid);
+  const commitGrid = (nextGrid: CellData[][]) => {
+    gridRef.current = nextGrid;
+    setGrid(nextGrid);
+  };
+
   const [start, setStart] = useState<Coord>(INITIAL_START);
   const [target, setTarget] = useState<Coord>(INITIAL_TARGET);
 
@@ -185,14 +194,15 @@ export function PathfinderVisualizer({
     const delayMs = Math.max(12, Math.round(180 - speed * 17));
     const stride = speed >= 9 ? 4 : speed >= 7 ? 2 : 1;
 
+    // Any change to `frame` re-runs this effect and clears the pending timer, so `frame` is
+    // always current when the timer fires. That lets us compute the next frame here instead
+    // of inside a setFrame updater, which must stay free of other state updates.
     const timer = window.setTimeout(() => {
-      setFrame((prev) => {
-        const next = Math.min(trace.totalFrames, prev + stride);
-        if (next >= trace.totalFrames) {
-          setIsPlaying(false);
-        }
-        return next;
-      });
+      const next = Math.min(trace.totalFrames, frame + stride);
+      setFrame(next);
+      if (next >= trace.totalFrames) {
+        setIsPlaying(false);
+      }
     }, delayMs);
 
     return () => window.clearTimeout(timer);
@@ -256,7 +266,7 @@ export function PathfinderVisualizer({
     setFrame(0);
     setHoveredCell(null);
     setBrush('default');
-    setGrid(() => createEmptyGrid(GRID_ROWS, GRID_COLS));
+    commitGrid(createEmptyGrid(GRID_ROWS, GRID_COLS));
   };
 
   const handleApplyMaze = (preset: MazePreset) => {
@@ -265,7 +275,7 @@ export function PathfinderVisualizer({
     setFrame(0);
     setHoveredCell(null);
     setBrush('default');
-    setGrid(() => generateMazePreset(preset, start, target, terrainWeight));
+    commitGrid(generateMazePreset(preset, start, target, terrainWeight));
   };
 
   const handlePaintCell = (row: number, col: number, tool: BrushTool) => {
@@ -274,41 +284,41 @@ export function PathfinderVisualizer({
       return;
     }
 
-    setGrid((prev) => {
-      const existing = prev[row][col];
-      const nextIsWall = tool === 'wall';
-      const nextWeight = tool === 'weight' ? terrainWeight : 1;
-      if (existing.isWall === nextIsWall && existing.weight === nextWeight) {
-        return prev;
-      }
+    const prev = gridRef.current;
+    const existing = prev[row][col];
+    const nextIsWall = tool === 'wall';
+    const nextWeight = tool === 'weight' ? terrainWeight : 1;
+    if (existing.isWall === nextIsWall && existing.weight === nextWeight) {
+      return;
+    }
 
-      const nextGrid = prev.map((r, rIdx) =>
-        rIdx === row
-          ? r.map((c, cIdx) =>
-              cIdx === col ? { ...c, isWall: nextIsWall, weight: nextWeight } : c
-            )
-          : r
+    const nextGrid = prev.map((r, rIdx) =>
+      rIdx === row
+        ? r.map((c, cIdx) =>
+            cIdx === col ? { ...c, isWall: nextIsWall, weight: nextWeight } : c
+          )
+        : r
+    );
+    commitGrid(nextGrid);
+
+    // Keep any visible result in step with the edited grid. These are ordinary event-handler
+    // state updates, not part of a state updater function.
+    if (trace && !isPlaying && frame > 0) {
+      const nextTrace = runPathfinding(
+        nextGrid,
+        start,
+        target,
+        algorithm,
+        'manhattan',
+        allowDiagonal
       );
-
-      if (trace && !isPlaying && frame > 0) {
-        const nextTrace = runPathfinding(
-          nextGrid,
-          start,
-          target,
-          algorithm,
-          'manhattan',
-          allowDiagonal
-        );
-        setTrace(nextTrace);
-        setFrame(nextTrace.totalFrames);
-      } else if (isPlaying) {
-        setIsPlaying(false);
-        setTrace(null);
-        setFrame(0);
-      }
-
-      return nextGrid;
-    });
+      setTrace(nextTrace);
+      setFrame(nextTrace.totalFrames);
+    } else if (isPlaying) {
+      setIsPlaying(false);
+      setTrace(null);
+      setFrame(0);
+    }
   };
 
   const handleMoveEndpoint = (kind: 'start' | 'target', row: number, col: number) => {
