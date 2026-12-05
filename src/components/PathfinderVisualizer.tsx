@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BrickWall,
   Crosshair,
@@ -12,13 +12,14 @@ import {
   SkipForward,
   Trash2,
 } from 'lucide-react';
+import { ThemeMode } from '../App';
 import { createEmptyGrid, generateMazePreset } from '../algorithms/mazes';
 import { runPathfinding } from '../algorithms/pathfinding';
 import { ControlDeck } from './ControlDeck';
 import { GridBoard } from './GridBoard';
 import { TopBar } from './TopBar';
 import {
-  ALGORITHM_LIST,
+  ALGORITHMS,
   AlgorithmId,
   BrushTool,
   CellData,
@@ -35,6 +36,15 @@ import {
 const INITIAL_START: Coord = { row: 9, col: 4 };
 const INITIAL_TARGET: Coord = { row: 9, col: 30 };
 
+const MIN_SPEED = 1;
+const MAX_SPEED = 10;
+
+// Mobile 2-row algorithm grouping:
+// Row 1: 3 shorter names (left-aligned, evenly spaced)
+// Row 2: 2 longer names (centered)
+const MOBILE_ALGO_ROW_1: ReadonlyArray<AlgorithmId> = ['astar', 'dijkstra', 'dfs'];
+const MOBILE_ALGO_ROW_2: ReadonlyArray<AlgorithmId> = ['greedy', 'bfs'];
+
 function createStarterGrid(): CellData[][] {
   return generateMazePreset('weighted-canyon', INITIAL_START, INITIAL_TARGET);
 }
@@ -48,11 +58,15 @@ const MAZE_OPTIONS: ReadonlyArray<{ id: MazePreset; label: string }> = [
 
 interface PathfinderVisualizerProps {
   initialAlgorithm?: AlgorithmId;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onBackToWelcome: () => void;
 }
 
 export function PathfinderVisualizer({
   initialAlgorithm = 'astar',
+  theme,
+  onToggleTheme,
   onBackToWelcome,
 }: PathfinderVisualizerProps) {
   const [grid, setGrid] = useState<CellData[][]>(() => createStarterGrid());
@@ -66,6 +80,9 @@ export function PathfinderVisualizer({
 
   const [brush, setBrush] = useState<BrushTool>('wall');
   const [speed, setSpeed] = useState<number>(6); // 1 (slow) to 10 (fast)
+  const [isEditingSpeed, setIsEditingSpeed] = useState<boolean>(false);
+  const [speedInput, setSpeedInput] = useState<string>('6');
+  const speedInputRef = useRef<HTMLInputElement | null>(null);
 
   const [trace, setTrace] = useState<SearchTrace | null>(null);
   const [frame, setFrame] = useState<number>(0);
@@ -73,6 +90,33 @@ export function PathfinderVisualizer({
   const [hoveredCell, setHoveredCell] = useState<Coord | null>(null);
 
   const isFinished = trace !== null && frame >= trace.totalFrames;
+
+  useEffect(() => {
+    if (isEditingSpeed && speedInputRef.current) {
+      speedInputRef.current.focus();
+      speedInputRef.current.select();
+    }
+  }, [isEditingSpeed]);
+
+  const startEditingSpeed = () => {
+    setSpeedInput(String(speed));
+    setIsEditingSpeed(true);
+  };
+
+  const commitSpeedInput = () => {
+    const cleaned = speedInput.replace(/[^\d.-]/g, '').trim();
+    const parsed = Number(cleaned);
+    if (cleaned !== '' && Number.isFinite(parsed)) {
+      const clamped = Math.max(MIN_SPEED, Math.min(MAX_SPEED, Math.round(parsed)));
+      setSpeed(clamped);
+    }
+    setIsEditingSpeed(false);
+  };
+
+  const cancelSpeedEdit = () => {
+    setSpeedInput(String(speed));
+    setIsEditingSpeed(false);
+  };
 
   // Recompute trace live when algorithm/heuristic/diagonal changes if a trace is already visible
   const recomputeTrace = useCallback(
@@ -108,7 +152,6 @@ export function PathfinderVisualizer({
       return;
     }
 
-    // Speed 1 = 160ms/step, Speed 10 = 12ms (multiple steps per tick at top speed)
     const delayMs = Math.max(12, Math.round(180 - speed * 17));
     const stride = speed >= 9 ? 4 : speed >= 7 ? 2 : 1;
 
@@ -267,7 +310,7 @@ export function PathfinderVisualizer({
     hoveredCell && trace ? trace.nodeMetrics.get(coordKey(hoveredCell.row, hoveredCell.col)) : null;
 
   return (
-    <div className="visualizer-enter min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="visualizer-enter visualizer-bg min-h-screen w-full max-w-full overflow-x-clip flex flex-col text-slate-900 dark:text-slate-100 transition-colors">
       <TopBar
         selectedAlgorithm={algorithm}
         onSelectAlgorithm={handleSelectAlgorithm}
@@ -275,45 +318,82 @@ export function PathfinderVisualizer({
         isFinished={isFinished}
         onPrimaryAction={handleRunOrPause}
         onBackToWelcome={onBackToWelcome}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
 
-      <main id="stage" className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Mobile algorithm selector */}
-        <div className="md:hidden mb-4 flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
-          {ALGORITHM_LIST.map((algo) => (
-            <button
-              key={algo.id}
-              type="button"
-              onClick={() => handleSelectAlgorithm(algo.id)}
-              className={`px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
-                algorithm === algo.id
-                  ? 'bg-white text-indigo-700 shadow-xs'
-                  : 'text-slate-600'
-              }`}
-            >
-              {algo.shortLabel}
-            </button>
-          ))}
-        </div>
+      <main
+        id="stage"
+        className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 overflow-x-clip"
+      >
+        {/* Mobile 2-row algorithm selector (Row 1: 3 shorter names left-aligned & evenly spaced; Row 2: 2 longer names centered) */}
+        <nav
+          aria-label="Select pathfinding algorithm"
+          className="md:hidden mb-4 p-1.5 rounded-xl bg-slate-200/75 dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 flex flex-col gap-1.5"
+        >
+          {/* Row 1: 3 shorter algorithm names */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {MOBILE_ALGO_ROW_1.map((id) => {
+              const algo = ALGORITHMS[id];
+              const active = algorithm === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleSelectAlgorithm(id)}
+                  className={`min-h-10 px-2 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors text-center cursor-pointer ${
+                    active
+                      ? 'bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-xs'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {algo.shortLabel}
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+          {/* Row 2: 2 remaining longer algorithm names, centered */}
+          <div className="flex items-center justify-center gap-1.5">
+            {MOBILE_ALGO_ROW_2.map((id) => {
+              const algo = ALGORITHMS[id];
+              const active = algorithm === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleSelectAlgorithm(id)}
+                  className={`min-h-10 px-4 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-xs'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {algo.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 sm:gap-6 items-start">
           {/* Left Stage: Interactive Pathfinding Workspace */}
-          <div className="flex flex-col gap-4 min-w-0">
+          <div className="flex flex-col gap-3.5 sm:gap-4 min-w-0 w-full">
             {/* Stage Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               {/* Drawing Brush Segmented Control */}
               <div
                 role="group"
                 aria-label="Grid drawing tool"
-                className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
+                className="inline-flex items-center gap-1 p-1 bg-slate-200/75 dark:bg-[#0B1120] border border-transparent dark:border-slate-800 rounded-lg max-w-full"
               >
                 <button
                   type="button"
                   onClick={() => setBrush('wall')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     brush === 'wall'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   <BrickWall className="w-3.5 h-3.5" aria-hidden="true" />
@@ -322,22 +402,22 @@ export function PathfinderVisualizer({
                 <button
                   type="button"
                   onClick={() => setBrush('weight')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     brush === 'weight'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <Mountain className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                  <Mountain className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                   <span>Terrain (5×)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setBrush('erase')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     brush === 'erase'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
@@ -360,7 +440,7 @@ export function PathfinderVisualizer({
                       e.target.value = '';
                     }
                   }}
-                  className="h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-indigo-600 cursor-pointer"
+                  className="h-9 px-2.5 sm:px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:border-slate-300 dark:hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-indigo-600 cursor-pointer"
                 >
                   <option value="" disabled>
                     Load Pattern...
@@ -375,7 +455,7 @@ export function PathfinderVisualizer({
                 <button
                   type="button"
                   onClick={handleResetPath}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Clear Path</span>
@@ -384,7 +464,7 @@ export function PathfinderVisualizer({
                 <button
                   type="button"
                   onClick={handleClearBoard}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Clear Grid</span>
@@ -408,14 +488,14 @@ export function PathfinderVisualizer({
             />
 
             {/* Playback & Step Scrubber Bar */}
-            <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-1.5">
+            <div className="w-full bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-3 sm:gap-4 transition-colors">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleStepBack}
                   disabled={frame <= 0}
                   aria-label="Step backward"
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   <SkipBack className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -424,7 +504,7 @@ export function PathfinderVisualizer({
                   type="button"
                   onClick={handleRunOrPause}
                   aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-900 text-white hover:bg-slate-800 cursor-pointer transition-colors"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white hover:bg-slate-800 dark:hover:bg-indigo-500 cursor-pointer transition-colors"
                 >
                   {isPlaying ? (
                     <Pause className="w-4 h-4" aria-hidden="true" />
@@ -438,17 +518,17 @@ export function PathfinderVisualizer({
                   onClick={handleStepForward}
                   disabled={trace !== null && frame >= trace.totalFrames}
                   aria-label="Step forward"
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   <SkipForward className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
               {/* Timeline Scrubber */}
-              <div className="flex-1 min-w-[180px] flex items-center gap-3">
+              <div className="flex-1 min-w-[140px] flex items-center gap-2.5 sm:gap-3">
                 <label
                   htmlFor="step-scrubber"
-                  className="text-xs font-medium text-slate-600 whitespace-nowrap"
+                  className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap"
                 >
                   Step
                 </label>
@@ -463,76 +543,115 @@ export function PathfinderVisualizer({
                     setIsPlaying(false);
                     setFrame(Number(e.target.value));
                   }}
-                  className="flex-1 accent-indigo-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex-1 min-w-0 accent-indigo-600 dark:accent-indigo-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 />
-                <span className="font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap min-w-[68px] text-right">
+                <span className="font-mono text-xs text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap min-w-[58px] text-right">
                   {frame} / {trace ? trace.totalFrames : 0}
                 </span>
               </div>
 
-              {/* Speed Slider */}
-              <div className="flex items-center gap-2.5">
-                <label
-                  htmlFor="speed-slider"
-                  className="text-xs font-medium text-slate-600 whitespace-nowrap"
-                >
-                  Speed: <span className="font-mono tabular-nums text-slate-900">{speed}×</span>
-                </label>
+              {/* Speed Slider + Click-to-Edit Manual Speed Input (1x–10x) */}
+              <div className="flex items-center gap-2.5 shrink-0">
+                <div className="flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  <label htmlFor="speed-slider">Speed:</label>
+                  {isEditingSpeed ? (
+                    <span className="inline-flex items-center">
+                      <input
+                        ref={speedInputRef}
+                        type="number"
+                        inputMode="numeric"
+                        min={MIN_SPEED}
+                        max={MAX_SPEED}
+                        step={1}
+                        value={speedInput}
+                        aria-label="Enter animation speed between 1 and 10"
+                        onChange={(e) => setSpeedInput(e.target.value)}
+                        onBlur={commitSpeedInput}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            commitSpeedInput();
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            cancelSpeedEdit();
+                          }
+                        }}
+                        className="w-11 px-1.5 py-0.5 font-mono text-xs text-center tabular-nums rounded border border-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none"
+                      />
+                      <span className="ml-0.5 font-mono text-slate-700 dark:text-slate-300">×</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startEditingSpeed}
+                      title="Click to enter speed manually (1–10)"
+                      aria-label={`Animation speed ${speed}x. Click to edit manually.`}
+                      className="font-mono tabular-nums text-slate-900 dark:text-white px-1 py-0.5 rounded border-b border-dashed border-slate-400 dark:border-slate-500 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-text focus-visible:outline-2 focus-visible:outline-indigo-600"
+                    >
+                      {speed}×
+                    </button>
+                  )}
+                </div>
                 <input
                   id="speed-slider"
                   type="range"
-                  min={1}
-                  max={10}
+                  min={MIN_SPEED}
+                  max={MAX_SPEED}
                   step={1}
                   value={speed}
-                  onChange={(e) => setSpeed(Number(e.target.value))}
-                  className="w-24 accent-indigo-600 cursor-pointer"
+                  onChange={(e) => {
+                    const nextVal = Number(e.target.value);
+                    setSpeed(nextVal);
+                    setSpeedInput(String(nextVal));
+                    setIsEditingSpeed(false);
+                  }}
+                  className="w-24 accent-indigo-600 dark:accent-indigo-400 cursor-pointer"
                 />
               </div>
             </div>
 
-            {/* Dual-Coded Legend & Live Cell Inspector */}
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-1 text-xs text-slate-600">
+            {/* Dual-Coded Legend & Wrapping Live Cell Inspector */}
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-x-6 gap-y-2.5 px-1 text-xs text-slate-600 dark:text-slate-300">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-xs bg-emerald-600 inline-flex items-center justify-center">
+                  <span className="w-4 h-4 rounded-xs bg-emerald-600 dark:bg-emerald-500 inline-flex items-center justify-center">
                     <Navigation className="w-2.5 h-2.5 text-white fill-white rotate-90" aria-hidden="true" />
                   </span>
                   <span>Start (drag)</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-xs bg-red-600 inline-flex items-center justify-center">
+                  <span className="w-4 h-4 rounded-xs bg-red-600 dark:bg-rose-500 inline-flex items-center justify-center">
                     <Crosshair className="w-2.5 h-2.5 text-white" aria-hidden="true" />
                   </span>
                   <span>Target (drag)</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-xs bg-slate-800 inline-block" aria-hidden="true" />
+                  <span className="w-4 h-4 rounded-xs bg-slate-800 dark:bg-slate-500 inline-block" aria-hidden="true" />
                   <span>Wall</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-xs bg-amber-50 border border-amber-300 inline-flex items-center justify-center">
-                    <Mountain className="w-2.5 h-2.5 text-amber-700" aria-hidden="true" />
+                  <span className="w-4 h-4 rounded-xs bg-amber-50 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-700 inline-flex items-center justify-center">
+                    <Mountain className="w-2.5 h-2.5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
                   </span>
                   <span>Terrain 5×</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-xs bg-sky-300 border border-sky-400 inline-block" aria-hidden="true" />
+                  <span className="w-4 h-4 rounded-xs bg-sky-300 dark:bg-sky-500/80 border border-sky-400 dark:border-sky-400 inline-block" aria-hidden="true" />
                   <span>Frontier</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-xs bg-sky-100 border border-sky-200 inline-block" aria-hidden="true" />
+                  <span className="w-4 h-4 rounded-xs bg-sky-100 dark:bg-sky-900/80 border border-sky-200 dark:border-sky-700 inline-block" aria-hidden="true" />
                   <span>Explored</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-xs bg-indigo-600 inline-flex items-center justify-center">
+                  <span className="w-4 h-4 rounded-xs bg-indigo-600 dark:bg-indigo-500 inline-flex items-center justify-center">
                     <span className="w-1.5 h-1.5 rounded-full bg-white" aria-hidden="true" />
                   </span>
                   <span>Shortest Path</span>
                 </span>
               </div>
 
-              <div className="font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
+              <div className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-normal break-words leading-relaxed">
                 {hoveredCell && hoveredData ? (
                   <span>
                     ({hoveredCell.row}, {hoveredCell.col})

@@ -107,7 +107,7 @@ export function GridBoard({
 
   return (
     <div
-      className="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 select-none touch-none"
+      className="w-full max-w-full bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 rounded-xl p-2 sm:p-4 select-none touch-none transition-colors"
       onPointerUp={endDrag}
       onPointerLeave={() => {
         endDrag();
@@ -118,7 +118,7 @@ export function GridBoard({
       <div
         role="grid"
         aria-label="Interactive pathfinding grid"
-        className="grid grid-cols-[repeat(35,minmax(0,1fr))] border-t border-l border-slate-200 bg-slate-100 rounded-md overflow-hidden"
+        className="w-full grid grid-cols-[repeat(35,minmax(0,1fr))] border-t border-l border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 rounded-md overflow-hidden"
       >
         {grid.map((rowCells) =>
           rowCells.map((cell) => {
@@ -142,29 +142,31 @@ export function GridBoard({
             const isCurrent = activeExploreKey === key;
             const metrics = trace?.nodeMetrics.get(key);
 
-            let cellBg = 'bg-white hover:bg-slate-50';
+            let cellBg =
+              'bg-white hover:bg-slate-50 dark:bg-[#0F172A] dark:hover:bg-slate-800';
             if (isStart) {
-              cellBg = 'bg-emerald-600 hover:bg-emerald-700';
+              cellBg = 'bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400';
             } else if (isTarget) {
-              cellBg = 'bg-red-600 hover:bg-red-700';
+              cellBg = 'bg-red-600 hover:bg-red-700 dark:bg-rose-500 dark:hover:bg-rose-400';
             } else if (cell.isWall) {
-              cellBg = 'bg-slate-800';
+              cellBg = 'bg-slate-800 dark:bg-slate-500';
             } else if (isPath) {
-              cellBg = 'bg-indigo-600 animate-path-pop';
+              cellBg = 'bg-indigo-600 dark:bg-indigo-500 animate-path-pop';
             } else if (isCurrent) {
-              cellBg = 'bg-sky-500';
+              cellBg = 'bg-sky-500 dark:bg-cyan-400';
             } else if (isVisited) {
               cellBg =
                 cell.weight > 1
-                  ? 'bg-amber-200/90 animate-cell-pop'
-                  : 'bg-sky-100 animate-cell-pop';
+                  ? 'bg-amber-200/90 dark:bg-amber-700/75 animate-cell-pop'
+                  : 'bg-sky-100 dark:bg-sky-900/70 animate-cell-pop';
             } else if (isFrontier) {
               cellBg =
                 cell.weight > 1
-                  ? 'bg-amber-300/80'
-                  : 'bg-sky-300/85';
+                  ? 'bg-amber-300/80 dark:bg-amber-600/80'
+                  : 'bg-sky-300/85 dark:bg-sky-500/75';
             } else if (cell.weight > 1) {
-              cellBg = 'bg-amber-50 hover:bg-amber-100';
+              cellBg =
+                'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/80 dark:hover:bg-amber-900/80';
             }
 
             const costValue =
@@ -193,20 +195,20 @@ export function GridBoard({
                 }`}
                 onPointerDown={(e) => handleCellPointerDown(cell.row, cell.col, e)}
                 onPointerEnter={() => handleCellPointerEnter(cell.row, cell.col)}
-                className={`relative aspect-square border-r border-b border-slate-200/80 flex items-center justify-center transition-colors duration-100 ${
+                className={`relative min-w-0 overflow-hidden aspect-square border-r border-b border-slate-200/80 dark:border-slate-800/90 flex items-center justify-center transition-colors duration-100 ${
                   isStart || isTarget ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'
                 } ${cellBg}`}
               >
                 {isStart && (
                   <Navigation
-                    className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white fill-white rotate-90"
+                    className="w-2 h-2 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-white fill-white rotate-90 shrink-0"
                     aria-hidden="true"
                   />
                 )}
 
                 {isTarget && (
                   <Crosshair
-                    className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white"
+                    className="w-2 h-2 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-white shrink-0"
                     aria-hidden="true"
                   />
                 )}
@@ -214,7 +216,7 @@ export function GridBoard({
                 {!isStart && !isTarget && !cell.isWall && isPath && !showCosts && (
                   <span
                     aria-hidden="true"
-                    className="w-1.5 h-1.5 rounded-full bg-white/90"
+                    className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-white/90"
                   />
                 )}
 
@@ -225,8 +227,10 @@ export function GridBoard({
                   cell.weight > 1 &&
                   !showCosts && (
                     <Mountain
-                      className={`w-3 h-3 ${
-                        isVisited || isFrontier ? 'text-amber-800/80' : 'text-amber-600/75'
+                      className={`w-1.5 h-1.5 sm:w-3 sm:h-3 shrink-0 ${
+                        isVisited || isFrontier
+                          ? 'text-amber-800/85 dark:text-amber-200'
+                          : 'text-amber-600/80 dark:text-amber-400'
                       }`}
                       aria-hidden="true"
                     />
@@ -234,12 +238,10 @@ export function GridBoard({
 
                 {!isStart && !isTarget && !cell.isWall && costValue !== null && (
                   <span
-                    className={`font-mono text-[8px] sm:text-[9px] leading-none font-medium tabular-nums pointer-events-none ${
-                      isPath
+                    className={`font-mono text-[6px] sm:text-[8px] md:text-[9px] leading-none font-medium tabular-nums pointer-events-none ${
+                      isPath || isCurrent
                         ? 'text-white'
-                        : isCurrent
-                          ? 'text-white'
-                          : 'text-slate-700'
+                        : 'text-slate-700 dark:text-slate-100'
                     }`}
                   >
                     {formatCompactCost(costValue)}

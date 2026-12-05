@@ -575,15 +575,24 @@ function drawBreadDestination(
   ctx.restore();
 }
 
+interface AnimatedGridBackgroundProps {
+  mode?: 'fullscreen' | 'inline';
+  className?: string;
+}
+
 /**
- * Full-page dark translucent square grid background featuring:
- * - Subtle slightly opaque white-outlined square cells spanning the entire viewport
+ * Full-page (or inline responsive stage) dark translucent square grid featuring:
+ * - Subtle slightly opaque white-outlined square cells
  * - Smaller running Minecraft Steve standing on Minecraft grass/dirt on the left
  * - Passable snow-capped Mountains with random emerald & gold ores on the right
  * - Continuous random animated pathfinding where every path block shows a Minecraft pickaxe
  * - Destination rendered as Minecraft Diamond Ore (in mountain / below grass) or Bread (above/outside mountain)
  */
-export function AnimatedGridBackground() {
+export function AnimatedGridBackground({
+  mode = 'fullscreen',
+  className = '',
+}: AnimatedGridBackgroundProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -598,7 +607,7 @@ export function AnimatedGridBackground() {
     let width = window.innerWidth;
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let cellSize = 26;
+    let cellSize = 25;
     let cols = 52;
     let rows = 30;
     let originX = 0;
@@ -612,8 +621,15 @@ export function AnimatedGridBackground() {
     let lastTime = performance.now();
 
     const configure = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
+      if (mode === 'inline' && containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        width = Math.max(260, Math.floor(rect.width));
+        height = Math.max(190, Math.floor(rect.height));
+      } else {
+        width = window.innerWidth;
+        height = window.innerHeight;
+      }
+
       dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       canvas.width = Math.floor(width * dpr);
@@ -621,7 +637,12 @@ export function AnimatedGridBackground() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
 
-      if (width < 640) {
+      if (mode === 'inline') {
+        // Fit Steve (8w x 11h) + gap + Mountains (15w x 10h) + grass/dirt comfortably inside mobile stage
+        const maxCellByW = Math.floor(width / 26);
+        const maxCellByH = Math.floor(height / 15);
+        cellSize = Math.max(12, Math.min(20, maxCellByW, maxCellByH));
+      } else if (width < 640) {
         cellSize = 18;
       } else if (width < 1024) {
         cellSize = 22;
@@ -629,12 +650,12 @@ export function AnimatedGridBackground() {
         cellSize = 25;
       }
 
-      cols = Math.ceil(width / cellSize);
-      rows = Math.ceil(height / cellSize);
+      cols = Math.max(24, Math.ceil(width / cellSize));
+      rows = Math.max(14, Math.ceil(height / cellSize));
       originX = Math.floor((width - cols * cellSize) / 2);
       originY = Math.floor((height - rows * cellSize) / 2);
 
-      const particleCount = width < 640 ? 18 : 34;
+      const particleCount = mode === 'inline' ? 14 : width < 640 ? 18 : 34;
       particles = Array.from({ length: particleCount }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -674,7 +695,7 @@ export function AnimatedGridBackground() {
         10,
         width * 0.5,
         height * 0.12,
-        Math.max(width * 0.36, 260)
+        Math.max(width * 0.36, 200)
       );
       topGlow.addColorStop(0, 'rgba(255, 107, 43, 0.13)');
       topGlow.addColorStop(0.6, 'rgba(255, 107, 43, 0.03)');
@@ -696,8 +717,8 @@ export function AnimatedGridBackground() {
       ctx.fillStyle = centerGlow;
       ctx.fillRect(0, 0, width, height);
 
-      // 3. Full-page subtle translucent white-outlined square grid
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.085)';
+      // 3. Full-stage subtle translucent white-outlined square grid
+      ctx.strokeStyle = mode === 'inline' ? 'rgba(255, 255, 255, 0.10)' : 'rgba(255, 255, 255, 0.085)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let c = 0; c <= cols; c++) {
@@ -780,7 +801,6 @@ export function AnimatedGridBackground() {
       // 8. Draw animated path with a Minecraft Pickaxe appearing in EVERY path block!
       const pathCount = Math.min(run.path.length, Math.ceil(run.pathProgress));
       if (pathCount > 0) {
-        // Subtle glowing guide line beneath pickaxes
         if (pathCount > 1) {
           ctx.save();
           ctx.beginPath();
@@ -800,7 +820,6 @@ export function AnimatedGridBackground() {
 
         for (let i = 0; i < pathCount; i++) {
           const cell = run.path[i];
-          // Keep destination cell crisp for Diamond Ore / Bread once reached
           if (cell.r === run.target.r && cell.c === run.target.c) continue;
           const isHead = i === pathCount - 1 && run.phase === 'tracing';
           const x = originX + cell.c * cellSize;
@@ -878,6 +897,14 @@ export function AnimatedGridBackground() {
       if (reducedMotion) draw(performance.now());
     };
 
+    let observer: ResizeObserver | null = null;
+    if (mode === 'inline' && containerRef.current) {
+      observer = new ResizeObserver(handleResize);
+      observer.observe(containerRef.current);
+    } else {
+      window.addEventListener('resize', handleResize);
+    }
+
     const handleMotionChange = (e: MediaQueryListEvent) => {
       reducedMotion = e.matches;
       window.cancelAnimationFrame(animId);
@@ -895,7 +922,6 @@ export function AnimatedGridBackground() {
       }
     };
 
-    window.addEventListener('resize', handleResize);
     motionQuery.addEventListener('change', handleMotionChange);
     document.addEventListener('visibilitychange', handleVisibility);
 
@@ -903,17 +929,30 @@ export function AnimatedGridBackground() {
 
     return () => {
       window.cancelAnimationFrame(animId);
+      observer?.disconnect();
       window.removeEventListener('resize', handleResize);
       motionQuery.removeEventListener('change', handleMotionChange);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, []);
+  }, [mode]);
+
+  if (mode === 'inline') {
+    return (
+      <div
+        ref={containerRef}
+        aria-label="Interactive pathfinding scene with running Steve, grass, mountains, ores, and animated pickaxe path"
+        className={`relative w-full overflow-hidden rounded-2xl border border-white/15 bg-[#060A14] shadow-[0_0_40px_rgba(79,70,229,0.2)] ${className}`}
+      >
+        <canvas ref={canvasRef} className="block w-full h-full" />
+      </div>
+    );
+  }
 
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-0 w-full h-full pointer-events-none"
+      className={`fixed inset-0 w-full h-full pointer-events-none ${className}`}
     />
   );
 }

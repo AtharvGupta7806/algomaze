@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -7,15 +8,46 @@
 }
 
 @layer base {
-  html {
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
     font-family: var(--font-sans);
+  }
+
+  html {
     color: #0f172a;
     background-color: #f8fafc;
+  }
+
+  html.dark {
+    color: #f1f5f9;
+    background-color: #060a14;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
+}
+
+/* Subtle architectural grid backdrop for the visualizer matching the welcome page */
+.visualizer-bg {
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(99, 102, 241, 0.08), transparent 70%),
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px, 28px 28px;
+}
+
+.dark .visualizer-bg {
+  background-color: #060a14;
+  background-image:
+    radial-gradient(ellipse 65% 38% at 50% 0%, rgba(255, 107, 43, 0.09), transparent 65%),
+    radial-gradient(ellipse 75% 45% at 50% 55%, rgba(79, 70, 229, 0.12), transparent 75%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
 }
 
 @keyframes cell-pop {
