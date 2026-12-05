@@ -51,7 +51,7 @@ export function AboutPage({
             web software.
           </p>
           <p>
-            I created <span className="text-[#FF6B2B] font-semibold">PathFinder</span> to turn
+            I created <span className="text-[#FF6B2B] font-semibold">AlgoMaze</span> to turn
             classic graph and pathfinding algorithms—like A*, Dijkstra, Greedy Best-First,
             Breadth-First, and Depth-First Search—into something visual, hands-on, and intuitive
             to explore step by step.
@@ -63,7 +63,7 @@ export function AboutPage({
               onClick={() => onEnterVisualizer('astar')}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
-              <span>Explore PathFinder</span>
+              <span>Explore AlgoMaze</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
 

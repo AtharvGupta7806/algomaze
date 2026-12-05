@@ -79,7 +79,7 @@ export function PathfinderVisualizer({
   const [allowDiagonal, setAllowDiagonal] = useState<boolean>(false);
   const [showCosts, setShowCosts] = useState<boolean>(false);
 
-  const [brush, setBrush] = useState<BrushTool>('wall');
+  const [brush, setBrush] = useState<BrushTool>('default');
   const [speed, setSpeed] = useState<number>(6); // 1 (slow) to 10 (fast)
   const [isEditingSpeed, setIsEditingSpeed] = useState<boolean>(false);
   const [speedInput, setSpeedInput] = useState<string>('6');
@@ -91,6 +91,10 @@ export function PathfinderVisualizer({
   const [hoveredCell, setHoveredCell] = useState<Coord | null>(null);
 
   const isFinished = trace !== null && frame >= trace.totalFrames;
+
+  useEffect(() => {
+    setBrush('default');
+  }, [initialAlgorithm]);
 
   useEffect(() => {
     if (isEditingSpeed && speedInputRef.current) {
@@ -174,6 +178,7 @@ export function PathfinderVisualizer({
       setIsPlaying(false);
       return;
     }
+    setBrush('default');
     if (trace && frame < trace.totalFrames && frame > 0) {
       setIsPlaying(true);
       return;
@@ -183,6 +188,7 @@ export function PathfinderVisualizer({
 
   const handleSelectAlgorithm = (nextAlgo: AlgorithmId) => {
     setAlgorithm(nextAlgo);
+    setBrush('default');
     if (trace) {
       recomputeTrace(grid, start, target, nextAlgo, heuristic, allowDiagonal, !isPlaying && isFinished);
     }
@@ -205,6 +211,7 @@ export function PathfinderVisualizer({
   const handleStepForward = () => {
     setIsPlaying(false);
     if (!trace) {
+      setBrush('default');
       const nextTrace = runPathfinding(grid, start, target, algorithm, heuristic, allowDiagonal);
       setTrace(nextTrace);
       setFrame(Math.min(1, nextTrace.totalFrames));
@@ -222,20 +229,25 @@ export function PathfinderVisualizer({
     setIsPlaying(false);
     setTrace(null);
     setFrame(0);
+    setBrush('default');
   };
 
   const handleClearBoard = () => {
     setIsPlaying(false);
     setTrace(null);
     setFrame(0);
-    setGrid(createEmptyGrid(GRID_ROWS, GRID_COLS));
+    setHoveredCell(null);
+    setBrush('default');
+    setGrid(() => createEmptyGrid(GRID_ROWS, GRID_COLS));
   };
 
   const handleApplyMaze = (preset: MazePreset) => {
     setIsPlaying(false);
     setTrace(null);
     setFrame(0);
-    setGrid(generateMazePreset(preset, start, target));
+    setHoveredCell(null);
+    setBrush('default');
+    setGrid(() => generateMazePreset(preset, start, target));
   };
 
   const handlePaintCell = (row: number, col: number, tool: BrushTool) => {
@@ -455,7 +467,7 @@ export function PathfinderVisualizer({
                       e.target.value = '';
                     }
                   }}
-                  className="h-9 px-2.5 sm:px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:border-slate-300 dark:hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-indigo-600 cursor-pointer"
+                  className="h-10 sm:h-9 px-2.5 sm:px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:border-slate-300 dark:hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-indigo-600 cursor-pointer touch-manipulation"
                 >
                   <option value="" disabled>
                     Load Pattern...
@@ -470,7 +482,7 @@ export function PathfinderVisualizer({
                 <button
                   type="button"
                   onClick={handleResetPath}
-                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-10 sm:h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer touch-manipulation"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Clear Path</span>
@@ -479,7 +491,7 @@ export function PathfinderVisualizer({
                 <button
                   type="button"
                   onClick={handleClearBoard}
-                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-10 sm:h-9 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer touch-manipulation"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Clear Grid</span>

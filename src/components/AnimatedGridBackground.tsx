@@ -175,12 +175,12 @@ function buildScene(
     }
   }
 
-  // Exclusion Zone 2 (Desktop Fullscreen): Keep a generous clear gap around the top PathFinder logo & title
+  // Exclusion Zone 2 (Desktop Fullscreen): Keep a generous clear gap around the top AlgoMaze logo & title
   if (mode === 'fullscreen') {
-    const logoHalfW = Math.min(width * 0.34, 330);
+    const logoHalfW = Math.min(width * 0.32, 310);
     const logoMinX = width * 0.5 - logoHalfW;
     const logoMaxX = width * 0.5 + logoHalfW;
-    const logoMaxY = 215; // Covers PATHFINDER logo + subtitle + clean breathing buffer below
+    const logoMaxY = 185; // Covers AlgoMaze logo + subtitle + clean breathing buffer below
 
     for (let r = 0; r < rows; r++) {
       const cellTop = originY + r * cellSize;
@@ -243,6 +243,82 @@ function buildScene(
   };
 }
 
+function runWeightedSegment(
+  cols: number,
+  rows: number,
+  from: GridCoord,
+  to: GridCoord,
+  obstacles: Set<string>,
+  costFn: (r: number, c: number) => number
+): { explored: GridCoord[]; path: GridCoord[] } {
+  const dirs: ReadonlyArray<[number, number]> = [
+    [-1, 0],
+    [0, 1],
+    [1, 0],
+    [0, -1],
+  ];
+
+  const open: Array<{ coord: GridCoord; f: number; g: number }> = [
+    {
+      coord: from,
+      g: 0,
+      f: Math.abs(from.r - to.r) + Math.abs(from.c - to.c),
+    },
+  ];
+  const gScore = new Map<string, number>([[keyOf(from.r, from.c), 0]]);
+  const cameFrom = new Map<string, GridCoord>();
+  const closed = new Set<string>();
+  const explored: GridCoord[] = [];
+  let found = false;
+
+  while (open.length > 0) {
+    let bestIdx = 0;
+    for (let i = 1; i < open.length; i++) {
+      if (open[i].f < open[bestIdx].f) bestIdx = i;
+    }
+    const current = open.splice(bestIdx, 1)[0];
+    const curKey = keyOf(current.coord.r, current.coord.c);
+    if (closed.has(curKey)) continue;
+    closed.add(curKey);
+    explored.push(current.coord);
+
+    if (current.coord.r === to.r && current.coord.c === to.c) {
+      found = true;
+      break;
+    }
+
+    for (const [dr, dc] of dirs) {
+      const nr = current.coord.r + dr;
+      const nc = current.coord.c + dc;
+      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+      const nKey = keyOf(nr, nc);
+      if (closed.has(nKey) || obstacles.has(nKey)) continue;
+
+      const tentativeG = current.g + costFn(nr, nc);
+      const prevG = gScore.get(nKey);
+      if (prevG === undefined || tentativeG < prevG) {
+        gScore.set(nKey, tentativeG);
+        cameFrom.set(nKey, current.coord);
+        const h = Math.abs(nr - to.r) + Math.abs(nc - to.c);
+        open.push({ coord: { r: nr, c: nc }, g: tentativeG, f: tentativeG + h * 1.1 });
+      }
+    }
+  }
+
+  const path: GridCoord[] = [];
+  if (found) {
+    let cur: GridCoord | undefined = to;
+    while (cur) {
+      path.push(cur);
+      if (cur.r === from.r && cur.c === from.c) break;
+      cur = cameFrom.get(keyOf(cur.r, cur.c));
+    }
+    path.reverse();
+  }
+
+  return { explored, path };
+}
+
 function createPathRun(cols: number, rows: number, scene: SceneData, runIndex: number): PathRun {
   const { groundRow, steveRightC, mountainCells, excludedCells } = scene;
   const obstacles = new Set<string>(excludedCells);
@@ -252,7 +328,7 @@ function createPathRun(cols: number, rows: number, scene: SceneData, runIndex: n
 
   // Always start cleanly IN FRONT OF Steve (at least 2 cells right of Steve's front hand/foot)
   const startMinC = Math.min(cols - 3, steveRightC + 2);
-  const startMaxC = Math.max(startMinC + 1, Math.floor(cols * 0.46));
+  const startMaxC = Math.max(startMinC + 1, Math.floor(cols * 0.44));
   const startCandidates: GridCoord[] = [];
 
   for (let r = 1; r < rows - 1; r++) {
@@ -273,7 +349,7 @@ function createPathRun(cols: number, rows: number, scene: SceneData, runIndex: n
   const diamondCandidates: GridCoord[] = [];
   const breadCandidates: GridCoord[] = [];
 
-  const targetMinC = Math.max(startMinC + 2, Math.floor(cols * 0.50));
+  const targetMinC = Math.max(startMinC + 4, Math.floor(cols * 0.52));
   for (let r = 1; r < rows; r++) {
     for (let c = targetMinC; c < cols - 1; c++) {
       if (!isOpen(r, c)) continue;
@@ -301,70 +377,102 @@ function createPathRun(cols: number, rows: number, scene: SceneData, runIndex: n
   const targetKey = keyOf(target.r, target.c);
   const targetIsDiamondOre = target.r > groundRow || mountainCells.has(targetKey);
 
-  // Run lightweight A* so the trail routes cleanly around Steve and logo zones and into mountains
-  const dirs: ReadonlyArray<[number, number]> = [
-    [-1, 0],
-    [0, 1],
-    [1, 0],
-    [0, -1],
-  ];
+  // Pick a distinct winding archetype + randomized harmonic cost field so every run takes an interesting multi-turn path
+  const archetype = (runIndex + Math.floor(Math.random() * 3)) % 4;
+  const phaseA = Math.random() * Math.PI * 2;
+  const phaseB = Math.random() * Math.PI * 2;
+  const freqR = 0.45 + Math.random() * 0.45;
+  const freqC = 0.35 + Math.random() * 0.4;
 
-  const open: Array<{ coord: GridCoord; f: number; g: number }> = [
-    {
-      coord: start,
-      g: 0,
-      f: Math.abs(start.r - target.r) + Math.abs(start.c - target.c),
-    },
-  ];
-  const gScore = new Map<string, number>([[keyOf(start.r, start.c), 0]]);
-  const cameFrom = new Map<string, GridCoord>();
-  const closed = new Set<string>();
-  const exploredOrder: GridCoord[] = [];
-  let found = false;
+  const costFn = (r: number, c: number) =>
+    1 + 3.2 * Math.abs(Math.sin(r * freqR + phaseA) * Math.cos(c * freqC + phaseB));
 
-  while (open.length > 0) {
-    let bestIdx = 0;
-    for (let i = 1; i < open.length; i++) {
-      if (open[i].f < open[bestIdx].f) bestIdx = i;
-    }
-    const current = open.splice(bestIdx, 1)[0];
-    const curKey = keyOf(current.coord.r, current.coord.c);
-    if (closed.has(curKey)) continue;
-    closed.add(curKey);
-    exploredOrder.push(current.coord);
-
-    if (current.coord.r === target.r && current.coord.c === target.c) {
-      found = true;
-      break;
-    }
-
-    for (const [dr, dc] of dirs) {
-      const nr = current.coord.r + dr;
-      const nc = current.coord.c + dc;
-      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-      const nKey = keyOf(nr, nc);
-      if (closed.has(nKey) || obstacles.has(nKey)) continue;
-
-      const tentativeG = current.g + 1;
-      const prevG = gScore.get(nKey);
-      if (prevG === undefined || tentativeG < prevG) {
-        gScore.set(nKey, tentativeG);
-        cameFrom.set(nKey, current.coord);
-        const h = Math.abs(nr - target.r) + Math.abs(nc - target.c);
-        open.push({ coord: { r: nr, c: nc }, g: tentativeG, f: tentativeG + h * 1.15 });
+  // Select 1 or 2 open intermediate waypoints to produce dramatic turns, loops, S-curves, or underground dives
+  const pickOpenNear = (targetR: number, targetC: number, radius = 4): GridCoord | null => {
+    const pool: GridCoord[] = [];
+    for (let dr = -radius; dr <= radius; dr++) {
+      for (let dc = -radius; dc <= radius; dc++) {
+        const rr = targetR + dr;
+        const cc = targetC + dc;
+        if (rr < 1 || rr >= rows || cc < startMinC || cc >= cols - 1) continue;
+        if (isOpen(rr, cc)) pool.push({ r: rr, c: cc });
       }
     }
-  }
+    if (pool.length === 0) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
 
+  const midC1 = Math.floor(start.c + (target.c - start.c) * 0.36);
+  const midC2 = Math.floor(start.c + (target.c - start.c) * 0.72);
+  const waypoints: GridCoord[] = [start];
+
+  if (archetype === 0) {
+    // S-curve: swoop down near grass, then swing upward before entering target
+    const wp1 = pickOpenNear(Math.min(rows - 1, groundRow - 1), midC1, 3);
+    const wp2 = pickOpenNear(Math.max(2, Math.floor(groundRow * 0.45)), midC2, 3);
+    if (wp1) waypoints.push(wp1);
+    if (wp2) waypoints.push(wp2);
+  } else if (archetype === 1) {
+    // Underground dive: dip below the grass line, zigzag, and climb into the target
+    const wp1 = pickOpenNear(Math.min(rows - 1, groundRow + 1), midC1, 2);
+    const wp2 = pickOpenNear(Math.min(rows - 1, groundRow + 1), midC2, 2);
+    if (wp1) waypoints.push(wp1);
+    if (wp2) waypoints.push(wp2);
+  } else if (archetype === 2) {
+    // High arc detour over center-right, then drop diagonally downward
+    const wp1 = pickOpenNear(Math.max(2, Math.floor(groundRow * 0.35)), midC1, 3);
+    const wp2 = pickOpenNear(Math.min(rows - 2, groundRow - 2), midC2, 3);
+    if (wp1) waypoints.push(wp1);
+    if (wp2) waypoints.push(wp2);
+  } else {
+    // Wide wandering single-detour curve with sharp turns
+    const swingUp = start.r > groundRow * 0.55;
+    const wp = pickOpenNear(
+      swingUp ? Math.max(2, Math.floor(groundRow * 0.32)) : Math.min(rows - 1, groundRow + 1),
+      Math.floor((start.c + target.c) / 2),
+      4
+    );
+    if (wp) waypoints.push(wp);
+  }
+  waypoints.push(target);
+
+  // Stitch multi-segment weighted A* exploration & deduplicated winding path
+  const exploredOrder: GridCoord[] = [];
+  const exploredSeen = new Set<string>();
   const path: GridCoord[] = [];
-  if (found) {
-    let cur: GridCoord | undefined = target;
-    while (cur) {
-      path.push(cur);
-      if (cur.r === start.r && cur.c === start.c) break;
-      cur = cameFrom.get(keyOf(cur.r, cur.c));
+  const pathUsed = new Set<string>();
+
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const segFrom = waypoints[i];
+    const segTo = waypoints[i + 1];
+    // Discourage backtracking over already-laid path segments so the combined path looks crisp and intentional
+    const segObstacles = new Set<string>(obstacles);
+    pathUsed.forEach((k) => {
+      if (k !== keyOf(segFrom.r, segFrom.c) && k !== keyOf(segTo.r, segTo.c)) {
+        segObstacles.add(k);
+      }
+    });
+
+    let seg = runWeightedSegment(cols, rows, segFrom, segTo, segObstacles, costFn);
+    // Fallback without self-avoidance if a tight corner gets pinched
+    if (seg.path.length === 0) {
+      seg = runWeightedSegment(cols, rows, segFrom, segTo, obstacles, costFn);
     }
-    path.reverse();
+
+    for (const c of seg.explored) {
+      const k = keyOf(c.r, c.c);
+      if (!exploredSeen.has(k)) {
+        exploredSeen.add(k);
+        exploredOrder.push(c);
+      }
+    }
+
+    for (let j = 0; j < seg.path.length; j++) {
+      if (i > 0 && j === 0) continue; // Avoid duplicating junction cell
+      const cell = seg.path[j];
+      path.push(cell);
+      pathUsed.add(keyOf(cell.r, cell.c));
+    }
   }
 
   return {

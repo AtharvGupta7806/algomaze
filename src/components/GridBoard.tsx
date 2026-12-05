@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Crosshair, Mountain, Navigation } from 'lucide-react';
 import {
   AlgorithmId,
@@ -48,6 +48,26 @@ export function GridBoard({
   const dragModeRef = useRef<DragMode>('none');
   const lastCellRef = useRef<string>('');
   const isDefaultMode = brush === 'default';
+
+  useEffect(() => {
+    if (isDefaultMode) {
+      dragModeRef.current = 'none';
+      lastCellRef.current = '';
+    }
+  }, [isDefaultMode, grid]);
+
+  useEffect(() => {
+    const handleGlobalPointerEnd = () => {
+      dragModeRef.current = 'none';
+      lastCellRef.current = '';
+    };
+    window.addEventListener('pointerup', handleGlobalPointerEnd);
+    window.addEventListener('pointercancel', handleGlobalPointerEnd);
+    return () => {
+      window.removeEventListener('pointerup', handleGlobalPointerEnd);
+      window.removeEventListener('pointercancel', handleGlobalPointerEnd);
+    };
+  }, []);
 
   const handleCellPointerDown = (row: number, col: number, e: React.PointerEvent) => {
     // In Default mode, disable all grid editing and allow natural page scrolling/panning

@@ -25,20 +25,20 @@ export function TopBar({
 }: TopBarProps) {
   return (
     <header className="sticky top-0 z-20 w-full bg-white/90 dark:bg-[#0B1120]/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6 lg:gap-8">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 md:gap-4 lg:gap-6">
         {/* Zone 1: Single-line Brand Wordmark */}
         <button
           type="button"
           onClick={onBackToWelcome}
           className="font-display text-base sm:text-lg font-bold tracking-tight text-[#E05212] hover:text-[#C2410C] dark:text-[#FF6B2B] dark:hover:text-[#FF844D] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E05212] rounded"
         >
-          Pathfinder
+          AlgoMaze
         </button>
 
-        {/* Zone 2: Clean single-line algorithm links (desktop) */}
+        {/* Zone 2: Single horizontal row of all 5 algorithms on desktop (no horizontal scroll/slider) */}
         <nav
           aria-label="Pathfinding algorithms"
-          className="hidden md:flex items-center gap-5 lg:gap-6 overflow-x-auto"
+          className="hidden md:flex items-center justify-center md:gap-3 lg:gap-5 xl:gap-6 shrink-0"
         >
           {ALGORITHM_LIST.map((algo) => {
             const active = algo.id === selectedAlgorithm;
@@ -47,7 +47,7 @@ export function TopBar({
                 key={algo.id}
                 type="button"
                 onClick={() => onSelectAlgorithm(algo.id)}
-                className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 rounded-sm ${
+                className={`relative py-2 md:text-xs lg:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 rounded-sm ${
                   active
                     ? 'text-indigo-700 dark:text-indigo-400'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'

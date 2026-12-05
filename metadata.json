@@ -1,5 +1,5 @@
 {
-  "name": "Pathfinder Visualizer",
-  "description": "Interactive Pathfinding Algorithm Visualizer for exploring A*, Dijkstra, Greedy Best-First, Breadth-First, and Depth-First search on weighted grids and procedural mazes.",
+  "name": "AlgoMaze",
+  "description": "AlgoMaze is an interactive pathfinding algorithm visualizer for exploring A*, Dijkstra, Greedy Best-First, Breadth-First, and Depth-First search on weighted grids and procedural mazes.",
   "requestFramePermissions": []
 }

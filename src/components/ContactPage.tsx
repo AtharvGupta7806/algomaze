@@ -42,7 +42,7 @@ export function ContactPage({ onBack }: ContactPageProps) {
             Contact Us
           </h1>
           <p className="mt-3 text-sm sm:text-base text-neutral-400 max-w-lg leading-relaxed">
-            Reach out for collaborations, feedback on PathFinder, or just to connect.
+            Reach out for collaborations, feedback on AlgoMaze, or just to connect.
           </p>
         </header>
 
