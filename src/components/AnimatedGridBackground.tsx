@@ -689,7 +689,7 @@ interface AnimatedGridBackgroundProps {
  * - Static layers (backdrop, grid lines, grass, dirt, mountains, ores, running Steve) are pre-rendered
  *   onto an offscreen canvas so each frame performs a single fast drawImage blit.
  * - Eliminates per-cell shadowBlur and pauses automatically when off-screen for silky mobile scrolling.
- * - Enforces exclusion zones around the PathFinder logo/title and around/behind Steve.
+ * - Enforces exclusion zones around the AlgoMaze logo/title and around/behind Steve.
  */
 export function AnimatedGridBackground({
   mode = 'fullscreen',
