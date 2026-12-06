@@ -71,7 +71,7 @@ class MinHeap<T> {
   }
 }
 
-export function computeHeuristic(a: Coord, b: Coord, heuristic: HeuristicId): number {
+function computeHeuristic(a: Coord, b: Coord, heuristic: HeuristicId): number {
   const dr = Math.abs(a.row - b.row);
   const dc = Math.abs(a.col - b.col);
   switch (heuristic) {
@@ -135,20 +135,21 @@ function reconstructPath(
   target: Coord,
   grid: CellData[][],
   respectWeights: boolean
-): { path: Coord[]; pathCost: number } {
+): { path: Coord[]; pathCost: number; terrainAdjustedCost: number } {
   const startKey = coordKey(start.row, start.col);
   const targetKey = coordKey(target.row, target.col);
 
   if (startKey === targetKey) {
-    return { path: [start], pathCost: 0 };
+    return { path: [start], pathCost: 0, terrainAdjustedCost: 0 };
   }
   if (!cameFrom.has(targetKey)) {
-    return { path: [], pathCost: 0 };
+    return { path: [], pathCost: 0, terrainAdjustedCost: 0 };
   }
 
   const path: Coord[] = [];
   let current: Coord | undefined = target;
   let totalCost = 0;
+  let terrainAdjustedCost = 0;
 
   while (current) {
     path.push(current);
@@ -159,13 +160,14 @@ function reconstructPath(
 
     const isDiag = prev.row !== current.row && prev.col !== current.col;
     const stepBase = isDiag ? Math.SQRT2 : 1;
-    const weight = respectWeights ? grid[current.row][current.col].weight : 1;
-    totalCost += stepBase * weight;
+    const cellWeight = grid[current.row][current.col].weight;
+    totalCost += stepBase * (respectWeights ? cellWeight : 1);
+    terrainAdjustedCost += stepBase * cellWeight;
     current = prev;
   }
 
   path.reverse();
-  return { path, pathCost: totalCost };
+  return { path, pathCost: totalCost, terrainAdjustedCost };
 }
 
 export function runPathfinding(
@@ -366,9 +368,9 @@ export function runPathfinding(
     }
   }
 
-  const { path, pathCost } = found
+  const { path, pathCost, terrainAdjustedCost } = found
     ? reconstructPath(cameFrom, start, target, grid, respectWeights)
-    : { path: [], pathCost: 0 };
+    : { path: [], pathCost: 0, terrainAdjustedCost: 0 };
 
   const pathIndexMap = new Map<string, number>();
   path.forEach((coord, idx) => {
@@ -387,6 +389,7 @@ export function runPathfinding(
     path,
     pathIndexMap,
     pathCost,
+    terrainAdjustedCost,
     found,
     totalExploreSteps,
     totalFrames,

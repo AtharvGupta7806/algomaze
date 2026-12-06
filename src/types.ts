@@ -36,6 +36,7 @@ export interface SearchTrace {
   path: Coord[];
   pathIndexMap: Map<string, number>;
   pathCost: number;
+  terrainAdjustedCost: number;
   found: boolean;
   totalExploreSteps: number;
   totalFrames: number;
@@ -119,14 +120,6 @@ export const ALGORITHMS: Record<AlgorithmId, AlgorithmMeta> = {
       'Commits deeply down a single corridor using a LIFO stack before backtracking. Useful for maze traversal, but rarely produces short paths.',
   },
 };
-
-export const ALGORITHM_LIST: AlgorithmMeta[] = [
-  ALGORITHMS.astar,
-  ALGORITHMS.dijkstra,
-  ALGORITHMS.greedy,
-  ALGORITHMS.bfs,
-  ALGORITHMS.dfs,
-];
 
 export const VISIBLE_ALGORITHM_LIST: AlgorithmMeta[] = [
   ALGORITHMS.bfs,

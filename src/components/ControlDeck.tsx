@@ -27,6 +27,15 @@ function formatNumber(n: number): string {
   return n.toFixed(1);
 }
 
+function formatTelemetryCost(
+  value: number | undefined,
+  pathVisible: boolean,
+  noPath: boolean
+): string {
+  if (pathVisible && value !== undefined) return formatNumber(value);
+  return noPath ? 'Unreachable' : '—';
+}
+
 export function ControlDeck({
   algorithm,
   allowDiagonal,
@@ -51,6 +60,13 @@ export function ControlDeck({
       : 0;
   const noPath =
     trace !== null && frame >= trace.totalExploreSteps && !trace.found;
+
+  const costRows = meta.weighted
+    ? [{ label: 'Total Path Cost', value: trace?.pathCost }]
+    : [
+        { label: 'Geometric Path Distance', value: trace?.pathCost },
+        { label: 'Terrain-Adjusted Cost', value: trace?.terrainAdjustedCost },
+      ];
 
   let statusLabel = 'Ready';
   let statusColor = 'text-slate-700 dark:text-slate-300';
@@ -119,16 +135,14 @@ export function ControlDeck({
                   : '0'}
             </dd>
           </div>
-          <div className="py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-slate-600 dark:text-slate-400">Total Path Cost</dt>
-            <dd className="font-mono font-medium text-slate-900 dark:text-slate-100 tabular-nums">
-              {pathVisible
-                ? formatNumber(trace.pathCost)
-                : noPath
-                  ? 'Unreachable'
-                  : '—'}
-            </dd>
-          </div>
+          {costRows.map((row) => (
+            <div key={row.label} className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="text-slate-600 dark:text-slate-400">{row.label}</dt>
+              <dd className="font-mono font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                {formatTelemetryCost(row.value, pathVisible, noPath)}
+              </dd>
+            </div>
+          ))}
         </dl>
       </section>
 
