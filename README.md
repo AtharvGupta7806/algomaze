@@ -67,20 +67,17 @@ The dev server listens on port `3000` (`http://localhost:3000`).
 ## Project Structure
 
 ```text
-## Project Structure
-
-```text
 src/
 ├── algorithms/
-│   ├── pathfinding.ts       # BFS, DFS, and Dijkstra implementations
-│   ├── mazes.ts             # Procedural maze generation
-│   └── *.test.ts            # Algorithm and path-cost tests
+│   ├── pathfinding.ts
+│   ├── mazes.ts
+│   └── *.test.ts
 ├── components/
-│   ├── PathfinderVisualizer.tsx  # Main visualization workspace
-│   ├── GridBoard.tsx             # Interactive grid and editing
-│   ├── ControlDeck.tsx           # Algorithm controls and telemetry
-│   ├── TopBar.tsx                # Navigation and settings
-│   └── ...                       # Other UI components
+│   ├── PathfinderVisualizer.tsx
+│   ├── GridBoard.tsx
+│   ├── ControlDeck.tsx
+│   ├── TopBar.tsx
+│   └── ...
 ├── App.tsx
 ├── types.ts
 ├── index.css
@@ -88,4 +85,3 @@ src/
 ```
 
 
-```
