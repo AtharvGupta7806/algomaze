@@ -2,12 +2,16 @@
 
 Interactive pathfinding algorithm visualizer built with React, TypeScript, Vite, and Tailwind CSS for exploring **Breadth-First Search (BFS)**, **Depth-First Search (DFS)**, and **Dijkstra's Algorithm** on customizable weighted grids and procedural mazes.
 
+## Live Demo
+
+[Try AlgoMaze](tryalgomaze.vercel.app)
+
 ## Algorithms
 
 | Algorithm | Data Structure | Weighted | Optimality | Time Complexity |
 | --- | --- | --- | --- | --- |
 | **Breadth-First Search (BFS)** | FIFO Queue | No | Minimum-move path (unweighted) | `O(V + E)` |
-| **Depth-First Search (DFS)** | LIFO Stack | No | Suboptimal | `O(V + E)` |
+| **Depth-First Search (DFS)** | LIFO Stack | No | Not guaranteed to find a shortest path | `O(V + E)` |
 | **Dijkstra's Algorithm** | Min-Heap Priority Queue | Yes | Optimal (weighted) | `O((V + E) log V)` |
 
 * **BFS** explores level by level and ignores terrain weights. It guarantees a **minimum-move path** (fewest steps/edges), though not necessarily a minimum geometric-distance path when 8-way diagonal movement is enabled, because orthogonal (`1`) and diagonal (`√2`) steps both count as a single move in unweighted traversal.
@@ -63,31 +67,25 @@ The dev server listens on port `3000` (`http://localhost:3000`).
 ## Project Structure
 
 ```text
+## Project Structure
+
+```text
 src/
 ├── algorithms/
-│   ├── pathfinding.ts                      # BFS, DFS, and priority-queue search implementations
-│   ├── mazes.ts                            # Empty grid & procedural maze preset generators
-│   ├── dfs.test.ts                         # Textbook DFS traversal & trace invariant tests
-│   └── pathCost.test.ts                    # 4-way, 8-way, and weighted path cost regression tests
+│   ├── pathfinding.ts       # BFS, DFS, and Dijkstra implementations
+│   ├── mazes.ts             # Procedural maze generation
+│   └── *.test.ts            # Algorithm and path-cost tests
 ├── components/
-│   ├── PathfinderVisualizer.tsx            # Main visualizer workspace, brushes, and playback loop
-│   ├── GridBoard.tsx                       # Interactive 19x35 grid canvas and pointer/touch handling
-│   ├── gridPointer.ts                      # Coordinate-to-cell mapping & Bresenham interpolation
-│   ├── ControlDeck.tsx                     # Search telemetry, movement parameters, and guide
-│   ├── TopBar.tsx                          # Navigation, algorithm switcher, notes, tour, and theme
-│   ├── AlgorithmNotesModal.tsx             # C++ reference implementations modal
-│   ├── GuidedTour.tsx                      # Interactive spotlight walkthrough
-│   ├── WelcomePage.tsx                     # Landing page & algorithm selector modal
-│   ├── AnimatedGridBackground.tsx          # Welcome HTML5 canvas animation
-│   ├── AboutPage.tsx                       # Author & project overview page
-│   ├── ContactPage.tsx                     # Contact channels page
-│   ├── NamasteBlocksIcon.tsx               # Pixel-block brand icon
-│   ├── ControlDeck.test.tsx                # Telemetry label and cost display tests
-│   ├── GridBoard.pointer.test.tsx          # Touch/mouse drawing & endpoint drag tests
-│   ├── gridPointer.test.ts                 # Pointer mapping & interpolation unit tests
-│   └── PathfinderVisualizer.updaters.test.tsx # React state-updater purity & playback tests
-├── App.tsx                                 # Top-level view routing and theme persistence
-├── types.ts                                # Shared grid, trace, and algorithm metadata types
-├── index.css                               # Tailwind v4 setup, grid layout, and animations
-└── main.tsx                                # Application entry point
+│   ├── PathfinderVisualizer.tsx  # Main visualization workspace
+│   ├── GridBoard.tsx             # Interactive grid and editing
+│   ├── ControlDeck.tsx           # Algorithm controls and telemetry
+│   ├── TopBar.tsx                # Navigation and settings
+│   └── ...                       # Other UI components
+├── App.tsx
+├── types.ts
+├── index.css
+└── main.tsx
+```
+
+
 ```
