@@ -4,7 +4,7 @@ Interactive pathfinding algorithm visualizer built with React, TypeScript, Vite,
 
 ## Live Demo
 
-[Try AlgoMaze](tryalgomaze.vercel.app)
+[Try AlgoMaze](https://tryalgomaze.vercel.app/)
 
 ## Algorithms
 
