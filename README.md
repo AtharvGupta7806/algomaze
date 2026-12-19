@@ -1,68 +1,77 @@
 # AlgoMaze
 
-Interactive pathfinding algorithm visualizer built with React, TypeScript, Vite, and Tailwind CSS for exploring **Breadth-First Search (BFS)**, **Depth-First Search (DFS)**, and **Dijkstra's Algorithm** on customizable weighted grids and procedural mazes.
+An interactive pathfinding algorithm visualizer built with **React, TypeScript, Vite, and Tailwind CSS**.
 
-## Live Demo
+Explore BFS, DFS, and Dijkstra's Algorithm on an interactive grid with customizable terrain, obstacles, and procedural mazes.
 
-[Try AlgoMaze](https://tryalgomaze.vercel.app/)
+**[Live Demo →](https://tryalgomaze.vercel.app/)**
 
 ## Algorithms
 
-| Algorithm | Data Structure | Weighted | Optimality | Time Complexity |
-| --- | --- | --- | --- | --- |
-| **Breadth-First Search (BFS)** | FIFO Queue | No | Minimum-move path (unweighted) | `O(V + E)` |
-| **Depth-First Search (DFS)** | LIFO Stack | No | Not guaranteed to find a shortest path | `O(V + E)` |
-| **Dijkstra's Algorithm** | Min-Heap Priority Queue | Yes | Optimal (weighted) | `O((V + E) log V)` |
+| Algorithm | Data Structure | Weighted | Time Complexity |
+|---|---|---|---|
+| BFS | FIFO Queue | No | O(V + E) |
+| DFS | LIFO Stack | No | O(V + E) |
+| Dijkstra | Min-Heap Priority Queue | Yes | O((V + E) log V) |
 
-* **BFS** explores level by level and ignores terrain weights. It guarantees a **minimum-move path** (fewest steps/edges), though not necessarily a minimum geometric-distance path when 8-way diagonal movement is enabled, because orthogonal (`1`) and diagonal (`√2`) steps both count as a single move in unweighted traversal.
-* **DFS** explores deeply along a branch before backtracking (marking cells visited when popped from the stack) and ignores terrain weights.
-* **Dijkstra's Algorithm** expands nodes in order of lowest cumulative cost, multiplying each step's base length (`1` orthogonal, `√2` diagonal) by the destination cell's terrain weight.
+- **BFS:** Explores level by level and finds a minimum-move path in an unweighted grid.
+- **DFS:** Explores one branch deeply before backtracking. It does not guarantee a shortest path.
+- **Dijkstra:** Expands nodes based on cumulative path cost and accounts for terrain weights.
+
+The visualizer supports both 4-directional and 8-directional movement. Diagonal movement uses a cost of √2, while orthogonal movement costs 1.
 
 ## Features
 
-* **Interactive `19 × 35` Grid & Editing Brushes**:
-  * **Default** mode locks grid editing for scroll-safe navigation.
-  * **Wall**, **Terrain** (customizable weight `2`–`999`, default `5×`), and **Erase** brushes support clicking, dragging, and continuous touch/pen drawing (with pointer capture and Bresenham stroke interpolation).
-  * Drag **Start** and **Target** nodes to any non-wall cell while an editing brush is active; open traces recompute automatically.
-* **Movement Topology**: Switch between **4-Directional** and **8-Way Diagonal** movement (`√2` diagonal step cost, with corner cutting blocked between adjacent orthogonal walls).
-* **Procedural Maze Presets**: Generate **Recursive Maze** (recursive division), **Spiral Corridor**, or **Random Scatter** (walls and weighted terrain) layouts.
-* **Step-by-Step Playback & Telemetry**:
-  * Play, Pause, Replay, Step Forward/Backward, timeline step scrubber, and adjustable animation speed (`1×`–`10×` via slider or click-to-edit).
-  * Live **Search Telemetry** showing status (`Ready`, `Exploring`, `Paused`, `Path Found`, `No Path Found`), `Explored Nodes`, `Open Frontier`, and `Path Steps`:
-    * **Dijkstra** reports `Total Path Cost` (weighted cumulative cost).
-    * **BFS** and **DFS** report both `Geometric Path Distance` (unweighted step/diagonal distance) and `Terrain-Adjusted Cost` (the actual weighted cost of the chosen path using Dijkstra's step and cell-weight convention).
-  * Optional **Display cell scores** overlay (`g`) and live hover/touch cell inspector (`(row, col)`, wall/weight state, and `g`/`h`/`f` values).
-* **Educational Tools & UI**:
-  * **Algorithm Notes (C++)** modal with syntax-highlighted C++ reference implementations for BFS, DFS, and Dijkstra and one-click copy.
-  * **Interactive Guided Tour** with spotlight callouts.
-  * **Dark / Light Theme** persisted in `localStorage`, alongside Welcome, About, and Contact views.
+- **Interactive Grid:** A 19 × 35 grid with draggable start and target nodes.
+- **Grid Editing:** Draw walls, weighted terrain and erase cells using mouse or touch.
+- **Maze Generation:** Generate recursive mazes, spiral corridors and random scatter layouts.
+- **Movement Options:** Switch between 4-directional and 8-directional movement.
+- **Visualization Controls:** Play, pause, replay, step forward/backward and adjust animation speed.
+- **Search Telemetry:** View explored nodes, frontier size, path steps and path costs.
+- **Educational Tools:** C++ algorithm reference implementations and an interactive guided tour.
+- **Interface Options:** Dark/light themes and separate welcome, about and contact views.
 
 ## Tech Stack
 
-* **Frontend**: React 19, TypeScript 5.8, Tailwind CSS 4 (`@tailwindcss/vite`), `lucide-react`
-* **Build Tool**: Vite 6
-* **Testing**: Vitest 5, `jsdom`
+- **Frontend:** React 19, TypeScript 5.8
+- **Styling:** Tailwind CSS 4
+- **Build Tool:** Vite 6
+- **Testing:** Vitest 5, jsdom
 
 ## Getting Started
 
-**Prerequisites**: Node.js `>=22.22.2` (required by Vitest 5 and `jsdom` 31) and npm.
+### Prerequisites
+
+- Node.js (compatible with Vite 6)
+- npm
+  
+### Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/AtharvGupta7806/algomaze.git
+cd algomaze
+```
+
+Install dependencies and start the development server:
 
 ```bash
 npm install
 npm run dev
 ```
 
-The dev server listens on port `3000` (`http://localhost:3000`).
+Open the local URL shown in your terminal (the default is `http://localhost:3000`).
 
-### Available Scripts
+## Available Scripts
 
 | Command | Description |
-| --- | --- |
-| `npm run dev` | Start the Vite development server on port `3000` |
-| `npm test` | Run the Vitest test suite (`vitest run`) |
-| `npm run lint` | Type-check the codebase (`tsc --noEmit`) |
-| `npm run build` | Build the production bundle into `dist/` |
-| `npm run preview` | Preview the production build locally on port `3000` |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm test` | Run the test suite |
+| `npm run lint` | Type-check the codebase |
+| `npm run build` | Build the production bundle |
+| `npm run preview` | Preview the production build |
 
 ## Project Structure
 
@@ -84,4 +93,17 @@ src/
 └── main.tsx
 ```
 
+## Testing
+
+The project includes tests for algorithm traversal, path costs, grid interactions, pointer handling and state updates.
+
+Run the test suite with:
+
+```bash
+npm test
+```
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
 
